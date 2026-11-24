@@ -183,6 +183,11 @@ class GenerationRepository {
     });
   }
 
+  /// Study passages of a document, or of some sections and their
+  /// subsections, in reading order.
+  Future<List<Chunk>> studyChunks(int documentId, List<int>? sectionIds) =>
+      _studyChunks(documentId, sectionIds);
+
   Future<List<Chunk>> _studyChunks(
     int documentId,
     List<int>? sectionIds,
@@ -405,6 +410,10 @@ class GenerationRepository {
       chunk,
     );
   }
+
+  Future<Chunk?> chunkOrNull(int chunkId) => (db.select(
+    db.chunks,
+  )..where((c) => c.id.equals(chunkId))).getSingleOrNull();
 
   Future<bool> hasFacts(int chunkId) async =>
       (await (db.select(db.facts)

@@ -165,7 +165,10 @@ class ChunkGenerator {
   /// fails every check gets one more try.
   final bool small;
 
-  int get _batch => small ? 2 : 6;
+  /// Facts per model call for a normal model.
+  static const normalBatch = 6;
+
+  int get _batch => small ? 2 : normalBatch;
 
   /// Facts asked for in one call.
   int get _factsPerCall => small ? 3 : 8;

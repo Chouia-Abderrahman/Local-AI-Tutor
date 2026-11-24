@@ -10,6 +10,7 @@ import '../../core/llm/model_catalog.dart';
 import '../library/library_controllers.dart';
 import '../model/model_controllers.dart';
 import '../model/model_picker.dart';
+import 'external_ai_sheet.dart';
 import 'generate_controllers.dart';
 
 /// Opens the sheet to start generating questions for a document, or for one
@@ -302,7 +303,17 @@ class _GenerateSheetState extends ConsumerState<_GenerateSheet> {
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: () => showExternalAiSheet(
+                  context,
+                  documentId: widget.documentId,
+                  sectionId: widget.sectionId,
+                ),
+                icon: const Icon(Icons.bolt, size: 18),
+                label: const Text('Use ChatGPT or Claude instead'),
+              ),
+              const SizedBox(height: 8),
               FilledButton(
                 onPressed:
                     _starting ||

@@ -67,6 +67,19 @@ class GenerationProfile {
     this.clozes = true,
   });
 
+  /// For questions written by an outside AI: the code checks run, but there
+  /// is no blind check or critique by a local model.
+  factory GenerationProfile.imported() => GenerationProfile(
+    quality: Quality.standard,
+    depths: const {Depth.recall, Depth.understand},
+    multipleChoice: true,
+    candidatesPerFact: 1,
+    blindRuns: 0,
+    critique: false,
+    neighborContext: false,
+    explanation: ExplanationLevel.short,
+  ).normalized();
+
   factory GenerationProfile.preset(
     Quality quality, {
     Set<Depth> depths = const {Depth.recall, Depth.understand},
