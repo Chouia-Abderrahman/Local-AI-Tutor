@@ -43,7 +43,7 @@ class AppDatabase extends _$AppDatabase {
   );
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -56,6 +56,13 @@ class AppDatabase extends _$AppDatabase {
         // A model per document and per conversation.
         await m.addColumn(documents, documents.modelPath);
         await m.addColumn(chatThreads, chatThreads.modelPath);
+      }
+      if (from < 3) {
+        // The same file can be imported more than once: drop the unique
+        // constraint on documents.sha256.
+        await customStatement('PRAGMA foreign_keys = OFF');
+        await m.alterTable(TableMigration(documents));
+        await customStatement('PRAGMA foreign_keys = ON');
       }
     },
     beforeOpen: (details) async {

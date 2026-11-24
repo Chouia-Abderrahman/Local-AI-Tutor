@@ -30,7 +30,6 @@ class ImportProgress {
 class ImportResult {
   const ImportResult({
     required this.documentId,
-    required this.alreadyImported,
     this.sections = 0,
     this.studyChunks = 0,
     this.skippedChunks = 0,
@@ -38,7 +37,6 @@ class ImportResult {
   });
 
   final int documentId;
-  final bool alreadyImported;
   final int sections;
   final int studyChunks;
   final int skippedChunks;
@@ -87,24 +85,24 @@ class DocumentImporter {
     final bytes = await File(path).readAsBytes();
     final hash = sha256.convert(bytes).toString();
 
-    final existing = await (db.select(
+    // The same file may be imported more than once, each time as its own
+    // document. Only an earlier attempt that never finished is replaced.
+    final sameFile = await (db.select(
       db.documents,
-    )..where((d) => d.sha256.equals(hash))).getSingleOrNull();
-    if (existing != null) {
-      if (existing.status == 'ready') {
-        return ImportResult(documentId: existing.id, alreadyImported: true);
-      }
-      // A failed or interrupted earlier import: start over.
+    )..where((d) => d.sha256.equals(hash))).get();
+    for (final earlier in sameFile.where((d) => d.status != 'ready')) {
       await (db.delete(
         db.documents,
-      )..where((d) => d.id.equals(existing.id))).go();
+      )..where((d) => d.id.equals(earlier.id))).go();
     }
+    final copies = sameFile.where((d) => d.status == 'ready').length;
 
     await storageDir.create(recursive: true);
     final stored = File(p.join(storageDir.path, '$hash.$extension'));
     if (!stored.existsSync()) await stored.writeAsBytes(bytes, flush: true);
 
-    final title = _titleFromFileName(name);
+    final baseTitle = _titleFromFileName(name);
+    final title = copies == 0 ? baseTitle : '$baseTitle (${copies + 1})';
     final documentId = await db
         .into(db.documents)
         .insert(
@@ -147,7 +145,6 @@ class DocumentImporter {
       final study = processed.studyChunks.length;
       return ImportResult(
         documentId: documentId,
-        alreadyImported: false,
         sections: sectionCount,
         studyChunks: study,
         skippedChunks: processed.chunks.length - study,

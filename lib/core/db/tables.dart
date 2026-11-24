@@ -8,7 +8,10 @@ class Documents extends Table {
   IntColumn get id => integer().autoIncrement()();
   TextColumn get title => text()();
   TextColumn get sourcePath => text().nullable()();
-  TextColumn get sha256 => text().unique()();
+
+  /// Hash of the imported file. Not unique: the same file can be imported
+  /// again as another document. (Schema 3.)
+  TextColumn get sha256 => text()();
   IntColumn get pageCount => integer().withDefault(const Constant(0))();
   TextColumn get language => text().nullable()();
 

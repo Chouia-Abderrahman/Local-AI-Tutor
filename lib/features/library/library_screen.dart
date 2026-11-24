@@ -23,11 +23,9 @@ class LibraryScreen extends ConsumerWidget {
         messenger.showSnackBar(
           SnackBar(
             content: Text(
-              result.alreadyImported
-                  ? '${next.fileName} is already in your library.'
-                  : 'Imported ${next.fileName}: '
-                        '${plural(result.sections, 'section')}.'
-                        '${scanned > 0 ? ' ${plural(scanned, 'page')} had no text.' : ''}',
+              'Imported ${next.fileName}: '
+              '${plural(result.sections, 'section')}.'
+              '${scanned > 0 ? ' ${plural(scanned, 'page')} had no text.' : ''}',
             ),
           ),
         );

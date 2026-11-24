@@ -50,7 +50,6 @@ class $DocumentsTable extends Documents
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
-    defaultConstraints: GeneratedColumn.constraintIsAlways('UNIQUE'),
   );
   static const VerificationMeta _pageCountMeta = const VerificationMeta(
     'pageCount',
@@ -295,6 +294,9 @@ class StudyDocument extends DataClass implements Insertable<StudyDocument> {
   final int id;
   final String title;
   final String? sourcePath;
+
+  /// Hash of the imported file. Not unique: the same file can be imported
+  /// again as another document. (Schema 3.)
   final String sha256;
   final int pageCount;
   final String? language;

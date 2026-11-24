@@ -109,7 +109,13 @@ class LibraryRepository {
     if (document == null) return;
     await (db.delete(db.documents)..where((d) => d.id.equals(documentId))).go();
     final path = document.sourcePath;
-    if (path != null) {
+    // Copies of one file share the stored file: keep it while one is left.
+    final stillUsed =
+        path != null &&
+        await (db.select(db.documents)..where((d) => d.sourcePath.equals(path)))
+            .get()
+            .then((r) => r.isNotEmpty);
+    if (path != null && !stillUsed) {
       final file = File(path);
       if (file.existsSync()) await file.delete();
     }

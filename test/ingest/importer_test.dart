@@ -45,7 +45,6 @@ void main() {
 
   test('imports a PDF along its bookmarks', () async {
     final result = await importer().importFile('test/fixtures/textbook.pdf');
-    expect(result.alreadyImported, isFalse);
 
     final doc = await (db.select(
       db.documents,
@@ -122,12 +121,13 @@ void main() {
     );
   });
 
-  test('importing the same file again returns the existing document', () async {
+  test('importing the same file again adds another document', () async {
     final first = await importer().importFile('test/fixtures/textbook.pdf');
     final again = await importer().importFile('test/fixtures/textbook.pdf');
-    expect(again.alreadyImported, isTrue);
-    expect(again.documentId, first.documentId);
-    expect(await db.select(db.documents).get(), hasLength(1));
+    expect(again.documentId, isNot(first.documentId));
+    final docs = await db.select(db.documents).get();
+    expect(docs, hasLength(2));
+    expect(docs.map((d) => d.title).toSet(), hasLength(2));
   });
 
   test('imports Markdown notes and makes them searchable', () async {
