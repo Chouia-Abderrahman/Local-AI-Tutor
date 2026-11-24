@@ -65,6 +65,25 @@ const List<ModelSpec> modelCatalog = [
     minRamBytes: 0,
     summary: 'Fastest but weakest. For testing and phones with little RAM.',
   ),
+  // Alternatives to try when the Qwen3.5 models feel slow. They sit after the
+  // 0.8B (minRamBytes 0), so [recommendedModel] never picks them: the user
+  // chooses them on purpose and compares speed in the model lab.
+  ModelSpec(
+    id: 'qwen3-1.7b',
+    name: 'Qwen3 1.7B',
+    source: 'hf://unsloth/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q4_0.gguf',
+    sizeBytes: 1056782912,
+    minRamBytes: 0,
+    summary: 'To try: standard design that may run faster than Qwen3.5 2B.',
+  ),
+  ModelSpec(
+    id: 'gemma3-1b',
+    name: 'Gemma 3 1B',
+    source: 'hf://unsloth/gemma-3-1b-it-GGUF/gemma-3-1b-it-Q4_0.gguf',
+    sizeBytes: 721918496,
+    minRamBytes: 0,
+    summary: 'To try: small and fast, with natural wording.',
+  ),
 ];
 
 /// The largest catalog model recommended for a device with [totalRamBytes].
