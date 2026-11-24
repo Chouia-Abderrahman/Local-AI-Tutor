@@ -49,22 +49,39 @@ class _GenerateSheetState extends ConsumerState<_GenerateSheet> {
   final Set<Depth> _depths = {Depth.recall, Depth.understand};
   bool _starting = false;
 
-  /// Null: generate everything. Otherwise add more of this one kind to
-  /// facts that already have questions.
-  MoreKind? _more;
+  /// First pass: which kinds to write for each fact (at least one).
+  final Set<MoreKind> _kinds = {...MoreKind.values};
+
+  /// True: add more of [_moreKind] to facts that already have questions.
+  bool _adding = false;
+  MoreKind _moreKind = MoreKind.mcq;
   int _perFact = 1;
 
+  /// Null on the first pass.
+  MoreKind? get _more => _adding ? _moreKind : null;
+
+  /// Whether the Quality and question-depth settings matter: only multiple
+  /// choice is checked by the model.
+  bool get _usesQuality =>
+      _adding ? _moreKind == MoreKind.mcq : _kinds.contains(MoreKind.mcq);
+
   /// Flashcards and blanks need no checking by the model, so Quick does.
-  Quality get _effectiveQuality => switch (_more) {
-    MoreKind.flashcard || MoreKind.cloze => Quality.quick,
-    MoreKind.mcq when _quality == Quality.quick => Quality.standard,
-    _ => _quality,
-  };
+  Quality get _effectiveQuality {
+    if (!_usesQuality) return Quality.quick;
+    return _quality == Quality.quick ? Quality.standard : _quality;
+  }
 
   @override
   Widget build(BuildContext context) {
     final quality = _effectiveQuality;
-    final profile = GenerationProfile.preset(quality, depths: _depths);
+    var profile = GenerationProfile.preset(quality, depths: _depths);
+    if (!_adding) {
+      profile = profile.withKinds(
+        multipleChoice: _kinds.contains(MoreKind.mcq),
+        flashcards: _kinds.contains(MoreKind.flashcard),
+        clozes: _kinds.contains(MoreKind.cloze),
+      );
+    }
     final model = ref.watch(documentModelProvider(widget.documentId));
     final speed = ref.watch(modelSpeedProvider(model.path));
     final tokens = ref.watch(chunkTokensProvider(widget.documentId));
@@ -121,28 +138,44 @@ class _GenerateSheetState extends ConsumerState<_GenerateSheet> {
                 overflow: TextOverflow.ellipsis,
               ),
               const SectionLabel('What to generate'),
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('First time')),
+                  ButtonSegment(value: true, label: Text('Add more')),
+                ],
+                selected: {_adding},
+                showSelectedIcon: false,
+                onSelectionChanged: (s) => setState(() => _adding = s.single),
+              ),
+              const SizedBox(height: 10),
               Wrap(
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  ChoiceChip(
-                    label: const Text('Everything'),
-                    selected: _more == null,
-                    onSelected: (_) => setState(() => _more = null),
-                  ),
                   for (final kind in MoreKind.values)
-                    ChoiceChip(
-                      label: Text('More ${kind.label.toLowerCase()}'),
-                      selected: _more == kind,
-                      onSelected: (_) => setState(() => _more = kind),
-                    ),
+                    if (_adding)
+                      ChoiceChip(
+                        label: Text(kind.label),
+                        selected: _moreKind == kind,
+                        onSelected: (_) => setState(() => _moreKind = kind),
+                      )
+                    else
+                      FilterChip(
+                        label: Text(kind.label),
+                        selected: _kinds.contains(kind),
+                        onSelected: (on) => setState(() {
+                          on ? _kinds.add(kind) : _kinds.remove(kind);
+                        }),
+                      ),
                 ],
               ),
               const SizedBox(height: 6),
               Text(switch (_more) {
                 null =>
-                  'Finds the facts, then writes cloze cards, flashcards and '
-                      'multiple choice for them.',
+                  _kinds.isEmpty
+                      ? 'Pick at least one kind.'
+                      : 'Finds the facts, then writes only the kinds you '
+                            'picked for them. You can add the others later.',
                 MoreKind.mcq =>
                   'Adds multiple-choice questions to facts that already have '
                       'some, worded differently. The old ones stay.',
@@ -166,7 +199,7 @@ class _GenerateSheetState extends ConsumerState<_GenerateSheet> {
                       setState(() => _perFact = s.single),
                 ),
               ],
-              if (_more == null || _more == MoreKind.mcq) ...[
+              if (_usesQuality) ...[
                 const SectionLabel('Quality'),
                 SegmentedButton<Quality>(
                   segments: [
@@ -174,7 +207,7 @@ class _GenerateSheetState extends ConsumerState<_GenerateSheet> {
                       ButtonSegment(
                         value: q,
                         label: Text(q.label),
-                        enabled: !(_more == MoreKind.mcq && q == Quality.quick),
+                        enabled: q != Quality.quick,
                       ),
                   ],
                   selected: {quality},
@@ -267,7 +300,10 @@ class _GenerateSheetState extends ConsumerState<_GenerateSheet> {
               ),
               const SizedBox(height: 16),
               FilledButton(
-                onPressed: _starting || model.path == null
+                onPressed:
+                    _starting ||
+                        model.path == null ||
+                        (!_adding && _kinds.isEmpty)
                     ? null
                     : () => _start(profile),
                 child: Text(

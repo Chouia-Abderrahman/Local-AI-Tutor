@@ -204,8 +204,12 @@ class ChunkGenerator {
       facts.add(fact);
       final index = facts.length - 1;
 
-      final cloze = buildCloze(fact.quote, fact.keyTerm);
-      if (cloze != null) {
+      final cloze = profile.clozes
+          ? buildCloze(fact.quote, fact.keyTerm)
+          : null;
+      if (!profile.clozes) {
+        // Not asked for.
+      } else if (cloze != null) {
         questions.add(
           QuestionDraft(
             factIndex: index,
@@ -224,6 +228,7 @@ class ChunkGenerator {
         );
       }
 
+      if (!profile.flashcards) continue;
       final failures = checkFlashcard(
         front: field('front'),
         back: field('back'),

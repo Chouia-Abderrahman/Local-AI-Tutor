@@ -149,6 +149,53 @@ void main() {
       expect(cloze.answer, 'hypotonic');
       expect(model.stages, ['facts']);
     });
+
+    test('writes only the kinds the profile asks for', () async {
+      Future<List<QuestionType>> typesFor(GenerationProfile profile) async {
+        final model = _ScriptedModel({
+          'facts': (_) => {
+            'facts': [
+              {
+                'quote': 'Animal cells, which lack a cell wall, can burst.',
+                'statement':
+                    'Animal cells can burst because they have no wall.',
+                'key_term': 'cell wall',
+                'importance': 2,
+                'front': 'Why can animal cells burst?',
+                'back': 'They lack a cell wall',
+              },
+            ],
+          },
+        });
+        final result = await ChunkGenerator(
+          model: model,
+          profile: profile,
+        ).facts(_input);
+        expect(result.facts, hasLength(1));
+        return result.questions.map((q) => q.type).toList();
+      }
+
+      final quick = GenerationProfile.preset(Quality.quick);
+      expect(await typesFor(quick), [
+        QuestionType.cloze,
+        QuestionType.flashcard,
+      ]);
+      expect(await typesFor(quick.withKinds(flashcards: false)), [
+        QuestionType.cloze,
+      ]);
+      expect(await typesFor(quick.withKinds(clozes: false)), [
+        QuestionType.flashcard,
+      ]);
+      expect(
+        await typesFor(quick.withKinds(clozes: false, flashcards: false)),
+        isEmpty,
+      );
+      final saved = GenerationProfile.fromJson(
+        quick.withKinds(clozes: false).toJson(),
+      );
+      expect(saved.clozes, isFalse);
+      expect(saved.flashcards, isTrue);
+    });
   });
 
   group('questions stage', () {

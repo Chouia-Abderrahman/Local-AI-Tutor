@@ -63,6 +63,8 @@ class GenerationProfile {
     required this.critique,
     required this.neighborContext,
     required this.explanation,
+    this.flashcards = true,
+    this.clozes = true,
   });
 
   factory GenerationProfile.preset(
@@ -120,6 +122,30 @@ class GenerationProfile {
   final bool neighborContext;
   final ExplanationLevel explanation;
 
+  /// Whether the first pass writes flashcards and fill-in-the-blank cards
+  /// for each fact. (Multiple choice is [multipleChoice].)
+  final bool flashcards;
+  final bool clozes;
+
+  /// The same profile, writing only the chosen kinds. Multiple choice stays
+  /// as the quality set it unless [multipleChoice] says otherwise.
+  GenerationProfile withKinds({
+    bool? multipleChoice,
+    bool? flashcards,
+    bool? clozes,
+  }) => GenerationProfile(
+    quality: quality,
+    depths: depths,
+    multipleChoice: multipleChoice ?? this.multipleChoice,
+    candidatesPerFact: candidatesPerFact,
+    blindRuns: blindRuns,
+    critique: critique,
+    neighborContext: neighborContext,
+    explanation: explanation,
+    flashcards: flashcards ?? this.flashcards,
+    clozes: clozes ?? this.clozes,
+  );
+
   /// Depths this quality can handle, in a stable order; recall when none is.
   List<Depth> get usableDepths {
     final usable = [
@@ -141,6 +167,8 @@ class GenerationProfile {
     critique: critique,
     neighborContext: neighborContext,
     explanation: explanation,
+    flashcards: flashcards,
+    clozes: clozes,
   );
 
   Map<String, Object?> toJson() => {
@@ -152,6 +180,8 @@ class GenerationProfile {
     'critique': critique,
     'neighborContext': neighborContext,
     'explanation': explanation.name,
+    'flashcards': flashcards,
+    'clozes': clozes,
   };
 
   factory GenerationProfile.fromJson(Map<String, Object?> json) =>
@@ -169,5 +199,7 @@ class GenerationProfile {
         explanation: ExplanationLevel.values.byName(
           json['explanation'] as String? ?? 'short',
         ),
+        flashcards: json['flashcards'] as bool? ?? true,
+        clozes: json['clozes'] as bool? ?? true,
       );
 }
