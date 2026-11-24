@@ -1,7 +1,6 @@
-/// Models the app offers to download, and which one suits a phone.
+/// Models the app offers to download. The user picks one; the app does not
+/// recommend any.
 library;
-
-const int _gib = 1024 * 1024 * 1024;
 
 class ModelSpec {
   const ModelSpec({
@@ -9,7 +8,6 @@ class ModelSpec {
     required this.name,
     required this.source,
     required this.sizeBytes,
-    required this.minRamBytes,
     required this.summary,
     this.legacySources = const [],
   });
@@ -25,16 +23,13 @@ class ModelSpec {
   final String source;
   final int sizeBytes;
 
-  /// Smallest total device RAM (as the OS reports it) this model is
-  /// recommended for. Phones sold as "8 GB" report about 7.2-7.5 GiB.
-  final int minRamBytes;
   final String summary;
 
   String get fileName => source.split('/').last;
 }
 
-/// Ordered from largest to smallest. All are Qwen3.5 instruct models
-/// (Apache-2.0), quantized to Q4_0 by unsloth: llama.cpp repacks Q4_0 into
+/// The Qwen3.5 models first, largest to smallest, then the alternatives. All
+/// are instruct models quantized to Q4_0 by unsloth: llama.cpp repacks Q4_0 into
 /// faster ARM CPU kernels, and its Adreno OpenCL backend is tuned for it.
 /// Q4_K_M, used before, is often slower on phones.
 const List<ModelSpec> modelCatalog = [
@@ -44,8 +39,7 @@ const List<ModelSpec> modelCatalog = [
     source: 'hf://unsloth/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q4_0.gguf',
     legacySources: ['hf://unsloth/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q4_K_M.gguf'],
     sizeBytes: 2583221408,
-    minRamBytes: 6 * _gib + _gib ~/ 2,
-    summary: 'Best questions. For phones with 8 GB of RAM or more.',
+    summary: 'The best questions, and the slowest.',
   ),
   ModelSpec(
     id: 'qwen3.5-2b',
@@ -53,8 +47,7 @@ const List<ModelSpec> modelCatalog = [
     source: 'hf://unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q4_0.gguf',
     legacySources: ['hf://unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q4_K_M.gguf'],
     sizeBytes: 1214873856,
-    minRamBytes: 4 * _gib + _gib ~/ 2,
-    summary: 'Good balance. For phones with 6 GB of RAM.',
+    summary: 'Good questions at a middle speed.',
   ),
   ModelSpec(
     id: 'qwen3.5-0.8b',
@@ -62,39 +55,24 @@ const List<ModelSpec> modelCatalog = [
     source: 'hf://unsloth/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_0.gguf',
     legacySources: ['hf://unsloth/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_K_M.gguf'],
     sizeBytes: 507154688,
-    minRamBytes: 0,
-    summary: 'Fastest but weakest. For testing and phones with little RAM.',
+    summary: 'The fastest, with the weakest questions.',
   ),
-  // Alternatives to try when the Qwen3.5 models feel slow. They sit after the
-  // 0.8B (minRamBytes 0), so [recommendedModel] never picks them: the user
-  // chooses them on purpose and compares speed in the model lab.
+  // Alternatives when the Qwen3.5 models feel slow.
   ModelSpec(
     id: 'qwen3-1.7b',
     name: 'Qwen3 1.7B',
     source: 'hf://unsloth/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q4_0.gguf',
     sizeBytes: 1056782912,
-    minRamBytes: 0,
-    summary: 'To try: standard design that may run faster than Qwen3.5 2B.',
+    summary: 'An older design that can run faster than Qwen3.5 2B.',
   ),
   ModelSpec(
     id: 'gemma3-1b',
     name: 'Gemma 3 1B',
     source: 'hf://unsloth/gemma-3-1b-it-GGUF/gemma-3-1b-it-Q4_0.gguf',
     sizeBytes: 721918496,
-    minRamBytes: 0,
-    summary: 'To try: small and fast, with natural wording.',
+    summary: 'Small and fast, with natural wording.',
   ),
 ];
-
-/// The largest catalog model recommended for a device with [totalRamBytes].
-/// Unknown RAM gets the middle model.
-ModelSpec recommendedModel(int? totalRamBytes) {
-  if (totalRamBytes == null) return modelCatalog[1];
-  for (final spec in modelCatalog) {
-    if (totalRamBytes >= spec.minRamBytes) return spec;
-  }
-  return modelCatalog.last;
-}
 
 ModelSpec? modelSpecById(String id) {
   for (final spec in modelCatalog) {

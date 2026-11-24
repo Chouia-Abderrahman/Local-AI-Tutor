@@ -18,15 +18,14 @@ class AppMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final pages = badge ? const Color(0xFFF1EFEA) : context.scheme.onSurface;
+    final pages = badge ? Brand.paper : context.scheme.onSurface;
     return CustomPaint(
       size: Size.square(size),
       painter: MarkPainter(
         pages: pages,
-        spark: context.colors.accent,
-        background: badge
-            ? (dark ? const Color(0xFF262B32) : const Color(0xFF15171C))
-            : null,
+        // On its dark square the mark is the app icon, amber spark included.
+        spark: badge ? Brand.amber : context.colors.accent,
+        background: badge ? (dark ? const Color(0xFF262B32) : Brand.ink) : null,
       ),
     );
   }
@@ -311,7 +310,7 @@ class ThinBar extends StatelessWidget {
 
 enum TagTone { neutral, accent, success, danger, solid }
 
-/// A small label: "Recommended", "Default", "Skipped".
+/// A small label: "Default", "In memory", "Skipped".
 class Tag extends StatelessWidget {
   const Tag(this.text, {super.key, this.tone = TagTone.neutral, this.icon});
 

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../app/ui.dart';
 import '../../core/llm/installed_model.dart';
@@ -63,8 +62,6 @@ class _ModelPicker extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final installed = ref.watch(installedModelsProvider);
     final loaded = ref.watch(activeModelProvider.select((s) => s.loadedPath));
-    final ram = ref.watch(totalMemoryProvider).value;
-    final recommended = recommendedModel(ram);
 
     Widget check(bool on) => on
         ? Icon(Icons.check, size: 20, color: context.scheme.onSurface)
@@ -124,8 +121,6 @@ class _ModelPicker extends ConsumerWidget {
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
                             Text(formatBytes(model.sizeBytes)),
-                            if (model.spec?.id == recommended.id)
-                              const Tag('Recommended', tone: TagTone.accent),
                             if (model.path == loaded)
                               const Tag('In memory', tone: TagTone.success),
                             if (model.copiedIn) const Tag('Copied in'),

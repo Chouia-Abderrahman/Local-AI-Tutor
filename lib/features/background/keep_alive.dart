@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/painting.dart' show Color;
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/theme.dart';
 import '../../core/llm/installed_model.dart';
 import '../../core/llm/model_catalog.dart';
 import '../generate/generate_controllers.dart';
@@ -246,7 +246,10 @@ class KeepAlive {
       notificationText: activity.text,
       notificationIcon: const NotificationIcon(
         metaDataName: 'local_ai_tutor.NOTIFICATION_ICON',
-        backgroundColor: Color(0xFF15171C),
+        // Tints the notification's icon. The icon's near-black background
+        // vanished on dark notification shades; the amber spark stands out
+        // on light and dark ones.
+        backgroundColor: Brand.amber,
       ),
       callback: keepAliveCallback,
     );

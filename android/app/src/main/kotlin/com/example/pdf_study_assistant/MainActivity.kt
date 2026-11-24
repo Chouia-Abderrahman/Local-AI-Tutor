@@ -113,6 +113,7 @@ class MainActivity : FlutterActivity() {
         private const val CHANNEL_ID = "background_work"
         private const val SERVICE_NOTIFICATION_ID = 412
         private const val DONE_NOTIFICATION_ID = 413
-        private const val ACCENT = 0xFF6D4AE0.toInt()
+        // The app icon's amber spark (Brand.amber in lib/app/theme.dart).
+        private const val ACCENT = 0xFFF0AE4C.toInt()
     }
 }

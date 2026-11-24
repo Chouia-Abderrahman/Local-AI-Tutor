@@ -3,8 +3,6 @@ import 'package:pdf_study_assistant/core/device/device_memory.dart';
 import 'package:pdf_study_assistant/core/llm/model_catalog.dart';
 import 'package:pdf_study_assistant/core/util/serial_queue.dart';
 
-const _gib = 1024 * 1024 * 1024;
-
 void main() {
   group('SerialQueue', () {
     test('runs tasks one at a time in order', () async {
@@ -39,25 +37,6 @@ void main() {
 
     test('returns null without a MemTotal line', () {
       expect(parseMemTotal('MemFree: 100 kB'), isNull);
-    });
-  });
-
-  group('recommendedModel', () {
-    test('8 GB phones get the 4B model', () {
-      expect(recommendedModel((7.3 * _gib).round()).id, 'qwen3.5-4b');
-    });
-
-    test('6 GB phones get the 2B model', () {
-      expect(recommendedModel((5.4 * _gib).round()).id, 'qwen3.5-2b');
-    });
-
-    test('small phones and the 2 GB emulator get the 0.8B model', () {
-      expect(recommendedModel((3.6 * _gib).round()).id, 'qwen3.5-0.8b');
-      expect(recommendedModel(2 * _gib).id, 'qwen3.5-0.8b');
-    });
-
-    test('unknown RAM gets the middle model', () {
-      expect(recommendedModel(null).id, 'qwen3.5-2b');
     });
   });
 

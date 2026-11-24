@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Local AI Tutor's look: warm paper (dark: deep ink) with a violet accent,
-/// rounded surfaces, Fraunces for what you study and Inter for the rest.
-/// The palette and card styling follow the Verso flashcard app.
+/// Local AI Tutor's look, taken from the app icon: warm paper pages, a
+/// blue-black ink and an amber spark. Rounded surfaces, Fraunces for what you
+/// study and Inter for the rest. Card styling follows the Verso flashcard
+/// app.
 abstract final class Tokens {
   /// Buttons, inputs, option rows, panels.
   static const radius = 16.0;
@@ -22,6 +23,13 @@ abstract final class Tokens {
 
   /// Display face, for question cards and big headings.
   static const displayFamily = 'Fraunces';
+}
+
+/// The app icon's colors: its background, its pages and its spark.
+abstract final class Brand {
+  static const ink = Color(0xFF15171C);
+  static const paper = Color(0xFFF1EFEA);
+  static const amber = Color(0xFFF0AE4C);
 }
 
 /// Colors outside the Material color scheme, for both brightnesses.
@@ -49,7 +57,8 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.shadow,
   });
 
-  /// Violet: progress, highlights, the AI spark, primary buttons.
+  /// Amber: progress, highlights, the AI spark, primary buttons. Deeper in
+  /// light mode, so text in it stays readable on paper.
   final Color accent;
   final Color onAccent;
 
@@ -132,46 +141,47 @@ class AppColors extends ThemeExtension<AppColors> {
   );
 
   static final light = _make(
-    accent: const Color(0xFF6D4AE0),
+    accent: const Color(0xFFA35F0B),
     onAccent: Colors.white,
     soft: 0.10,
     success: const Color(0xFF15805C),
-    warning: const Color(0xFFC07C17),
+    // Orange, so a shaky answer doesn't look like the amber accent.
+    warning: const Color(0xFFC8561A),
     danger: const Color(0xFFD3384E),
     masteryLow: const Color(0xFFC4502A),
     masteryMid: const Color(0xFFD99A26),
     masteryHigh: const Color(0xFF2E8B5B),
-    hairline: const Color(0xFFE5E0D7),
-    muted: const Color(0xFF5E5E6B),
-    faint: const Color(0xFF9B9BA6),
-    sunken: const Color(0xFFF1EEE8),
+    hairline: const Color(0xFFE3DED4),
+    muted: const Color(0xFF5E5F66),
+    faint: const Color(0xFF9A9AA2),
+    sunken: const Color(0xFFEFECE5),
     raised: Colors.white,
     frontTop: Colors.white,
-    frontBottom: const Color(0xFFF7F4EF),
+    frontBottom: const Color(0xFFF8F5EF),
     backTopMix: 0.06,
     backBottomMix: 0.12,
-    shadow: const Color(0xFF1B1B26),
+    shadow: Brand.ink,
   );
 
   static final dark = _make(
-    accent: const Color(0xFF9B85FF),
-    onAccent: const Color(0xFF0A0A10),
+    accent: Brand.amber,
+    onAccent: Brand.ink,
     soft: 0.14,
     success: const Color(0xFF47D19A),
-    warning: const Color(0xFFF5B841),
+    warning: const Color(0xFFFF9457),
     danger: const Color(0xFFFF6B75),
     masteryLow: const Color(0xFFD9653D),
     masteryMid: const Color(0xFFE0A63A),
     masteryHigh: const Color(0xFF45B07A),
-    hairline: const Color(0xFF2A2A36),
-    muted: const Color(0xFF9E9DAB),
-    faint: const Color(0xFF6A6976),
-    sunken: const Color(0xFF101018),
-    raised: const Color(0xFF1B1B25),
-    frontTop: const Color(0xFF1E1E29),
-    frontBottom: const Color(0xFF15151E),
-    backTopMix: 0.14,
-    backBottomMix: 0.07,
+    hairline: const Color(0xFF2B2F37),
+    muted: const Color(0xFFA8A69F),
+    faint: const Color(0xFF7A7B80),
+    sunken: const Color(0xFF0F1115),
+    raised: const Color(0xFF23272E),
+    frontTop: const Color(0xFF23272E),
+    frontBottom: const Color(0xFF1A1D22),
+    backTopMix: 0.12,
+    backBottomMix: 0.06,
     shadow: Colors.black,
   );
 
@@ -260,16 +270,17 @@ extension AppThemeContext on BuildContext {
 }
 
 abstract final class AppTheme {
-  static const _canvasLight = Color(0xFFFBF9F6);
-  static const _canvasDark = Color(0xFF0A0A10);
-  static const _inkLight = Color(0xFF17171F);
-  static const _inkDark = Color(0xFFF3F2EF);
+  static const _canvasLight = Color(0xFFF8F6F1);
+  // The icon's background.
+  static const _canvasDark = Brand.ink;
+  static const _inkLight = Brand.ink;
+  static const _inkDark = Brand.paper;
 
   static ColorScheme _scheme(Brightness brightness, AppColors c) {
     final dark = brightness == Brightness.dark;
     final canvas = dark ? _canvasDark : _canvasLight;
     final ink = dark ? _inkDark : _inkLight;
-    final surface = dark ? const Color(0xFF14141C) : Colors.white;
+    final surface = dark ? const Color(0xFF1C1F25) : Colors.white;
     // Opaque washes of the accent for "container" slots.
     Color wash(double amount) =>
         Color.alphaBlend(c.accent.withValues(alpha: amount), surface);
@@ -305,9 +316,9 @@ abstract final class AppTheme {
       surfaceContainerLowest: surface,
       surfaceContainerLow: canvas,
       surfaceContainer: c.sunken,
-      surfaceContainerHigh: dark ? c.raised : const Color(0xFFF4F1EB),
-      surfaceContainerHighest: dark ? const Color(0xFF242431) : c.sunken,
-      outline: dark ? const Color(0xFF3A3A48) : const Color(0xFFD6D0C5),
+      surfaceContainerHigh: dark ? c.raised : const Color(0xFFF2EFE8),
+      surfaceContainerHighest: dark ? const Color(0xFF2A2F37) : c.sunken,
+      outline: dark ? const Color(0xFF3B414B) : const Color(0xFFD6D0C5),
       outlineVariant: c.hairline,
       inverseSurface: ink,
       onInverseSurface: canvas,

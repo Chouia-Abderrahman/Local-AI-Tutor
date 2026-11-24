@@ -27,7 +27,6 @@ class _ModelLabScreenState extends ConsumerState<ModelLabScreen> {
   @override
   Widget build(BuildContext context) {
     final ramBytes = ref.watch(totalMemoryProvider).value;
-    final recommended = recommendedModel(ramBytes);
     final downloads = ref.watch(modelDownloadsProvider);
     final active = ref.watch(activeModelProvider);
     final installed = ref.watch(installedModelsProvider).value ?? const [];
@@ -75,8 +74,8 @@ class _ModelLabScreenState extends ConsumerState<ModelLabScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Recommended: ${recommended.name}. Documents and '
-                        'conversations can each use another model.',
+                        'Pick any model below. Documents and conversations '
+                        'can each use another one.',
                         style: context.text.bodySmall,
                       ),
                     ],
@@ -111,7 +110,6 @@ class _ModelLabScreenState extends ConsumerState<ModelLabScreen> {
                     loading:
                         active.phase == ModelPhase.loading &&
                         active.targetPath == model.path,
-                    recommended: model.spec?.id == recommended.id,
                     onTest: () => setState(() => _testPath = model.path),
                   ),
               ],
@@ -134,7 +132,6 @@ class _ModelLabScreenState extends ConsumerState<ModelLabScreen> {
                   _DownloadRow(
                     spec: spec,
                     status: downloads[spec.id] ?? const DownloadStatus.absent(),
-                    recommended: spec.id == recommended.id,
                   ),
               ],
             ),
@@ -159,7 +156,6 @@ class _InstalledRow extends ConsumerWidget {
     required this.isDefault,
     required this.inMemory,
     required this.loading,
-    required this.recommended,
     required this.onTest,
   });
 
@@ -167,7 +163,6 @@ class _InstalledRow extends ConsumerWidget {
   final bool isDefault;
   final bool inMemory;
   final bool loading;
-  final bool recommended;
   final VoidCallback onTest;
 
   @override
@@ -189,7 +184,6 @@ class _InstalledRow extends ConsumerWidget {
           if (isDefault) const Tag('Default', tone: TagTone.solid),
           if (loading) const Tag('Loading…', tone: TagTone.accent),
           if (inMemory) const Tag('In memory', tone: TagTone.success),
-          if (recommended) const Tag('Recommended', tone: TagTone.accent),
           if (model.copiedIn) const Tag('Copied in'),
         ],
       ),
@@ -253,15 +247,10 @@ class _InstalledRow extends ConsumerWidget {
 }
 
 class _DownloadRow extends ConsumerWidget {
-  const _DownloadRow({
-    required this.spec,
-    required this.status,
-    required this.recommended,
-  });
+  const _DownloadRow({required this.spec, required this.status});
 
   final ModelSpec spec;
   final DownloadStatus status;
-  final bool recommended;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -288,8 +277,6 @@ class _DownloadRow extends ConsumerWidget {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        if (recommended)
-                          const Tag('Recommended', tone: TagTone.accent),
                       ],
                     ),
                     const SizedBox(height: 2),
