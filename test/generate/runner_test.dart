@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
@@ -200,6 +201,35 @@ class _HookedRepository extends GenerationRepository {
   }
 }
 
+/// Lets token updates arrive before the reply, as they do from the engine.
+class _Delayed implements JsonModel {
+  _Delayed(this.inner);
+
+  final JsonModel inner;
+
+  @override
+  String get modelName => inner.modelName;
+
+  @override
+  Future<Map<String, Object?>> json({
+    required String stage,
+    required List<LlmMessage> messages,
+    required Map<String, Object?> schema,
+    required int maxTokens,
+    double temperature = 0.2,
+  }) async {
+    final reply = await inner.json(
+      stage: stage,
+      messages: messages,
+      schema: schema,
+      maxTokens: maxTokens,
+      temperature: temperature,
+    );
+    await Future<void>.delayed(Duration.zero);
+    return reply;
+  }
+}
+
 void main() {
   late AppDatabase db;
   late Directory storage;
@@ -261,6 +291,68 @@ void main() {
     expect(await repo.watchOpenJobs(documentId).first, isEmpty);
     final counts = await repo.countsBySection(documentId);
     expect(counts.values.map((c) => c.mcq), [2, 2]);
+  });
+
+  test('progress moves inside a passage as the model writes', () async {
+    final tokens = StreamController<int>.broadcast();
+    addTearDown(tokens.close);
+    // The model writes 30 tokens, a few at a time, for every call.
+    teacher.onCall = (_) {
+      for (var n = 0; n <= 30; n += 10) {
+        tokens.add(n);
+      }
+    };
+    final slow = _Delayed(teacher);
+    final r = GenerationRunner(
+      repo: repo,
+      prepareModel: (_) async => slow,
+      modelTokens: tokens.stream,
+      activityInterval: Duration.zero,
+    );
+    final seen = <ItemActivity?>[];
+    final sub = r.activities.listen(seen.add);
+    addTearDown(sub.cancel);
+    await r.start(
+      documentId: documentId,
+      profile: GenerationProfile.preset(Quality.standard),
+    );
+    await r.idle();
+    await Future<void>.delayed(Duration.zero);
+
+    final activities = seen.nonNulls.toList();
+    expect(
+      activities.map((a) => a.step).toSet(),
+      containsAll([ItemActivity.loading, 'facts', 'mcq', 'blind']),
+    );
+    expect(activities.any((a) => a.tokens > 0), isTrue);
+    expect(activities.any((a) => a.heading != null), isTrue);
+    // The questions stage plans its calls: writing, then the blind check.
+    expect(
+      activities.where((a) => a.step == 'blind').map((a) => a.calls).toSet(),
+      {2},
+    );
+    // Within each passage the share done only grows, and stays below 1.
+    final byPassage = <List<ItemActivity>>[];
+    for (final a in seen) {
+      if (a == null) {
+        byPassage.add([]);
+      } else if (byPassage.isEmpty) {
+        byPassage.add([a]);
+      } else {
+        byPassage.last.add(a);
+      }
+    }
+    for (final passage in byPassage) {
+      final fractions = [for (final a in passage) a.fraction];
+      for (var i = 1; i < fractions.length; i++) {
+        expect(fractions[i], greaterThanOrEqualTo(fractions[i - 1]));
+      }
+      expect(fractions.every((f) => f <= 0.95), isTrue);
+    }
+    expect(activities.any((a) => a.fraction > 0), isTrue);
+    // Idle again: no activity left.
+    expect(r.activity, isNull);
+    expect(seen.last, isNull);
   });
 
   group('generate more', () {

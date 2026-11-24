@@ -115,6 +115,8 @@ final backgroundActivityProvider = Provider<BackgroundActivity?>((ref) {
 
   final runner = ref.watch(runnerStateProvider).value;
   if (runner != null && runner.working) {
+    // Progress inside the passage moves the bar between finished steps.
+    final within = ref.watch(itemActivityProvider).value?.fraction ?? 0;
     return BackgroundActivity(
       'Generating questions',
       runner.total == 0
@@ -123,7 +125,7 @@ final backgroundActivityProvider = Provider<BackgroundActivity?>((ref) {
       bar: true,
       percent: runner.total == 0
           ? null
-          : (runner.done * 100 ~/ runner.total).clamp(0, 100),
+          : ((runner.done + within) * 100 ~/ runner.total).clamp(0, 100),
     );
   }
   return null;

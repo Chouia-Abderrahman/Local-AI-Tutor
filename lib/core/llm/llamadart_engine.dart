@@ -17,6 +17,7 @@ class LlamadartEngine implements LlmEngine {
 
   final LlamaEngine _engine;
   final SerialQueue _queue = SerialQueue();
+  final _tokens = StreamController<int>.broadcast();
 
   String? _modelName;
   bool _loaded = false;
@@ -161,6 +162,15 @@ class LlamadartEngine implements LlmEngine {
     return _queue.run(() async {
       _requireLoaded();
       final request = _active = _Request();
+      var written = 0;
+      // Counts the pieces of text as they arrive (about one token each).
+      Stream<LlamaCompletionChunk> counted(
+        Stream<LlamaCompletionChunk> chunks,
+      ) => chunks.map((chunk) {
+        if (chunk.text.isNotEmpty && !_tokens.isClosed) _tokens.add(++written);
+        return chunk;
+      });
+      if (!_tokens.isClosed) _tokens.add(0);
       try {
         final output = LlamaStructuredOutput<Map<String, dynamic>>.jsonSchema(
           // Deep copy so nested maps are plain Map<String, dynamic>.
@@ -172,23 +182,23 @@ class LlamadartEngine implements LlmEngine {
         // then repair of near-misses and schema validation; tried twice
         // before the slow grammar-constrained fallback (see json_text.dart).
         for (var attempt = 0; attempt < 2; attempt++) {
-          final fast = await _engine
-              .create(
-                _toLlama(_withShapeHint(messages, schema)),
-                params: _toParams(
-                  attempt == 0
-                      ? params
-                      : LlmParams(
-                          maxTokens: params.maxTokens,
-                          temperature: params.temperature + 0.3,
-                          topP: params.topP,
-                          topK: params.topK,
-                          seed: params.seed == null ? null : params.seed! + 1,
-                        ),
-                ),
-                enableThinking: false,
-              )
-              .collect();
+          final fast = await counted(
+            _engine.create(
+              _toLlama(_withShapeHint(messages, schema)),
+              params: _toParams(
+                attempt == 0
+                    ? params
+                    : LlmParams(
+                        maxTokens: params.maxTokens,
+                        temperature: params.temperature + 0.3,
+                        topP: params.topP,
+                        topK: params.topK,
+                        seed: params.seed == null ? null : params.seed! + 1,
+                      ),
+              ),
+              enableThinking: false,
+            ),
+          ).collect();
           if (request.cancelled) throw LlmCancelledException();
           final candidate = extractJsonObjectText(fast.text);
           if (candidate == null) continue;
@@ -208,14 +218,14 @@ class LlamadartEngine implements LlmEngine {
         }
 
         // Fallback: grammar-constrained decoding, slow but always valid.
-        final constrained = await _engine
-            .create(
-              _toLlama(messages),
-              params: _toParams(params),
-              enableThinking: false,
-              responseFormat: output.responseFormat,
-            )
-            .collect();
+        final constrained = await counted(
+          _engine.create(
+            _toLlama(messages),
+            params: _toParams(params),
+            enableThinking: false,
+            responseFormat: output.responseFormat,
+          ),
+        ).collect();
         if (request.cancelled) throw LlmCancelledException();
         if (constrained.finishReason == LlamaFinishReason.length) {
           throw LlmTruncatedException(params.maxTokens);
@@ -244,6 +254,9 @@ class LlamadartEngine implements LlmEngine {
   }
 
   @override
+  Stream<int> get tokenProgress => _tokens.stream;
+
+  @override
   Future<String> backendName() => _engine.getBackendName();
 
   @override
@@ -258,6 +271,7 @@ class LlamadartEngine implements LlmEngine {
   Future<void> dispose() async {
     cancel();
     _loaded = false;
+    await _tokens.close();
     await _engine.dispose();
   }
 

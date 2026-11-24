@@ -173,6 +173,24 @@ class ChunkGenerator {
   /// Facts asked for in one call.
   int get _factsPerCall => small ? 3 : 8;
 
+  /// Model calls [facts] makes for [passage], for progress.
+  int factsCalls(PassageInput passage) =>
+      (factsWanted(passage.tokens) / _factsPerCall).ceil();
+
+  /// Model calls [questions] makes for [facts] facts: writing them, the
+  /// blind checks and the critique. A small model's retry is not counted.
+  int questionCalls(int facts, {int keepPerFact = 1}) {
+    if (facts == 0 || !profile.multipleChoice) return 0;
+    final candidates = facts * math.max(profile.candidatesPerFact, keepPerFact);
+    final checks =
+        (candidates / _batch).ceil() *
+        (profile.blindRuns + (profile.critique ? 1 : 0));
+    return (facts / _batch).ceil() + checks;
+  }
+
+  /// Model calls [moreFlashcards] or [moreClozes] make for [facts] facts.
+  int moreCalls(int facts) => (facts / _batch).ceil();
+
   /// Stage 1: facts with verified quotes, plus a cloze card (built by code)
   /// and a flashcard for each.
   Future<FactsResult> facts(PassageInput passage) async {

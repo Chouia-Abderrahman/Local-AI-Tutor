@@ -220,6 +220,12 @@ abstract interface class LlmEngine {
 
   Future<int> countTokens(String text);
 
+  /// Tokens written so far by the [completeJson] request in progress, sent
+  /// as each one arrives. Counting starts again at zero with each request
+  /// and goes on across its retries. Lets a progress bar move while a long
+  /// reply is being written.
+  Stream<int> get tokenProgress;
+
   /// Name of the compute backend in use, for diagnostics (for example `CPU`).
   Future<String> backendName();
 

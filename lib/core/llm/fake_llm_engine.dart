@@ -131,6 +131,9 @@ class FakeLlmEngine implements LlmEngine {
   Future<int> countTokens(String text) async => estimateTokens(text);
 
   @override
+  Stream<int> get tokenProgress => const Stream.empty();
+
+  @override
   Future<String> backendName() async {
     if (!reportBackends) return 'fake';
     if (fallsBackToCpu.contains(_backend)) return 'CPU';

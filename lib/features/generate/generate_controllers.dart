@@ -32,6 +32,7 @@ final generationRunnerProvider = Provider<GenerationRunner>((ref) {
       if (!ready) return null;
       return CachedJsonModel(EngineJsonModel(ref.read(llmEngineProvider)), db);
     },
+    modelTokens: ref.read(llmEngineProvider).tokenProgress,
   );
   ref.onDispose(() => unawaited(runner.dispose()));
   return runner;
@@ -40,6 +41,14 @@ final generationRunnerProvider = Provider<GenerationRunner>((ref) {
 final runnerStateProvider = StreamProvider<RunnerState>((ref) {
   final runner = ref.watch(generationRunnerProvider);
   return runner.states;
+});
+
+/// Progress inside the passage being worked on; changes several times a
+/// second, so only progress displays watch it.
+final itemActivityProvider = StreamProvider<ItemActivity?>((ref) async* {
+  final runner = ref.watch(generationRunnerProvider);
+  yield runner.activity;
+  yield* runner.activities;
 });
 
 /// Resumes generation left unfinished by an earlier run of the app. Watched
