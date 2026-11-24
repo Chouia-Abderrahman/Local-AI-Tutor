@@ -6,6 +6,7 @@ import '../llm/llm_engine.dart';
 import 'chunk_generator.dart';
 import 'generation_repository.dart';
 import 'json_model.dart';
+import '../llm/model_catalog.dart';
 import 'profile.dart';
 
 @immutable
@@ -240,10 +241,14 @@ class GenerationRunner {
     WorkItem item,
     JsonModel model,
   ) async {
-    final profile = item.profile;
+    // Small models write quickly but are less reliable: smaller jobs, more
+    // checking.
+    final small = isSmallModelFile(model.modelName);
+    final profile = small ? item.profile.forSmallModel() : item.profile;
     final generator = ChunkGenerator(
       model: _PausableModel(model, () => _paused),
       profile: profile,
+      small: small,
     );
     final needsContext =
         profile.neighborContext &&

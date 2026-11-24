@@ -6,6 +6,7 @@ import '../../app/ui.dart';
 import '../../core/generate/chunk_generator.dart';
 import '../../core/generate/estimate.dart';
 import '../../core/generate/profile.dart';
+import '../../core/llm/model_catalog.dart';
 import '../library/library_controllers.dart';
 import '../model/model_controllers.dart';
 import '../model/model_picker.dart';
@@ -73,8 +74,12 @@ class _GenerateSheetState extends ConsumerState<_GenerateSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final model = ref.watch(documentModelProvider(widget.documentId));
     final quality = _effectiveQuality;
     var profile = GenerationProfile.preset(quality, depths: _depths);
+    if (isSmallModelFile(model.path?.split('/').last)) {
+      profile = profile.forSmallModel();
+    }
     if (!_adding) {
       profile = profile.withKinds(
         multipleChoice: _kinds.contains(MoreKind.mcq),
@@ -82,7 +87,6 @@ class _GenerateSheetState extends ConsumerState<_GenerateSheet> {
         clozes: _kinds.contains(MoreKind.cloze),
       );
     }
-    final model = ref.watch(documentModelProvider(widget.documentId));
     final speed = ref.watch(modelSpeedProvider(model.path));
     final tokens = ref.watch(chunkTokensProvider(widget.documentId));
 

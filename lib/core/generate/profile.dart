@@ -146,6 +146,24 @@ class GenerationProfile {
     clozes: clozes ?? this.clozes,
   );
 
+  /// The same profile with more checking, for small models: two candidates
+  /// per multiple-choice fact and a second blind check. They write quickly,
+  /// so the extra calls are cheap.
+  GenerationProfile forSmallModel() => !multipleChoice
+      ? this
+      : GenerationProfile(
+          quality: quality,
+          depths: depths,
+          multipleChoice: multipleChoice,
+          candidatesPerFact: candidatesPerFact < 2 ? 2 : candidatesPerFact,
+          blindRuns: blindRuns < 2 ? 2 : blindRuns,
+          critique: critique,
+          neighborContext: neighborContext,
+          explanation: explanation,
+          flashcards: flashcards,
+          clozes: clozes,
+        ).normalized();
+
   /// Depths this quality can handle, in a stable order; recall when none is.
   List<Depth> get usableDepths {
     final usable = [

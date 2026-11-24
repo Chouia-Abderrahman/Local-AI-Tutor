@@ -105,6 +105,18 @@ class QuestionDraft {
 
   /// What verification it passed, stored with the question.
   final Map<String, Object?> checks;
+
+  QuestionDraft withFactIndex(int index) => QuestionDraft(
+    factIndex: index,
+    type: type,
+    depth: depth,
+    prompt: prompt,
+    answer: answer,
+    distractors: distractors,
+    explanation: explanation,
+    distractorNotes: distractorNotes,
+    checks: checks,
+  );
 }
 
 class RejectionDraft {
@@ -140,33 +152,65 @@ class QuestionsResult {
 /// [GenerationProfile]. Each stage is one batched model call per passage,
 /// because Qwen3.5 can't reuse a cached prompt between calls.
 class ChunkGenerator {
-  ChunkGenerator({required this.model, required this.profile});
+  ChunkGenerator({
+    required this.model,
+    required this.profile,
+    this.small = false,
+  });
 
   final JsonModel model;
   final GenerationProfile profile;
 
-  static const _batch = 6;
+  /// A small model: asked for fewer items per call, and a question that
+  /// fails every check gets one more try.
+  final bool small;
+
+  int get _batch => small ? 2 : 6;
+
+  /// Facts asked for in one call.
+  int get _factsPerCall => small ? 3 : 8;
 
   /// Stage 1: facts with verified quotes, plus a cloze card (built by code)
   /// and a flashcard for each.
   Future<FactsResult> facts(PassageInput passage) async {
     final wanted = factsWanted(passage.tokens);
-    final json = await model.json(
-      stage: 'facts',
-      messages: factsMessages(
-        headingPath: passage.headingPath,
-        text: passage.text,
-        language: passage.language,
-        count: wanted,
-      ),
-      schema: factsSchema(wanted),
-      maxTokens: 100 + wanted * 170,
-      temperature: 0.2,
-    );
-
     final facts = <FactDraft>[];
     final questions = <QuestionDraft>[];
     final rejections = <RejectionDraft>[];
+
+    // One call, or for a small model rounds of a few facts each, every round
+    // told which facts are already listed.
+    var asked = 0;
+    while (asked < wanted) {
+      final count = math.min(_factsPerCall, wanted - asked);
+      final json = await model.json(
+        stage: 'facts',
+        messages: factsMessages(
+          headingPath: passage.headingPath,
+          text: passage.text,
+          language: passage.language,
+          count: count,
+          alreadyListed: [for (final f in facts) f.statement],
+        ),
+        schema: factsSchema(count),
+        maxTokens: 100 + count * 170,
+        temperature: 0.2,
+      );
+      asked += count;
+      _readFacts(json, passage, facts, questions, rejections);
+    }
+    return FactsResult(facts, questions, rejections);
+  }
+
+  /// Checks the facts one reply lists and adds the good ones, with the cloze
+  /// card and flashcard of each.
+  void _readFacts(
+    Map<String, Object?> json,
+    PassageInput passage,
+    List<FactDraft> facts,
+    List<QuestionDraft> questions,
+    List<RejectionDraft> rejections,
+  ) {
     for (final raw in _list(json['facts'])) {
       final item = _map(raw);
       String field(String key) => '${item[key] ?? ''}'.trim();
@@ -254,7 +298,6 @@ class ChunkGenerator {
         );
       }
     }
-    return FactsResult(facts, questions, rejections);
   }
 
   /// Stage 2: multiple-choice questions for [facts], then the blind check
@@ -269,6 +312,7 @@ class ChunkGenerator {
     Iterable<String> existingQuestions = const [],
     int keepPerFact = 1,
     int variation = 0,
+    bool retried = false,
   }) async {
     if (facts.isEmpty || !profile.multipleChoice) {
       return const QuestionsResult([], []);
@@ -385,6 +429,34 @@ class ChunkGenerator {
         keptTexts.add(text);
         kept.add(candidate.toDraft(profile));
         taken++;
+      }
+    }
+
+    // A small model gets one more try, at another temperature, for the facts
+    // whose questions all failed.
+    if (small && !retried) {
+      final done = {for (final q in kept) q.factIndex};
+      final missing = [
+        for (final i in List.generate(facts.length, (i) => i))
+          if (!done.contains(i)) i,
+      ];
+      if (missing.isNotEmpty) {
+        final again = await questions(
+          passage,
+          [for (final i in missing) facts[i]],
+          existingQuestions: [
+            ...existingQuestions,
+            for (final q in kept) q.prompt,
+          ],
+          keepPerFact: keepPerFact,
+          variation: variation + 1,
+          retried: true,
+        );
+        kept.addAll([
+          for (final q in again.questions)
+            q.withFactIndex(missing[q.factIndex]),
+        ]);
+        rejections.addAll(again.rejections);
       }
     }
     return QuestionsResult(kept, rejections);

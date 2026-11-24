@@ -110,3 +110,21 @@ String formatBytes(int bytes) {
   if (bytes >= 1000) return '${(bytes / 1e3).toStringAsFixed(0)} KB';
   return '$bytes B';
 }
+
+/// Models under this size (the 0.8B and Gemma 3 1B) get smaller jobs and more
+/// checking: they write quickly but are less reliable on long, many-part
+/// requests.
+const int smallModelBytes = 900 * 1000 * 1000;
+
+/// Whether the catalog model stored in [fileName] is a small one. Models the
+/// catalog doesn't know are not.
+bool isSmallModelFile(String? fileName) {
+  if (fileName == null) return false;
+  for (final spec in modelCatalog) {
+    if (spec.fileName == fileName ||
+        spec.legacySources.any((s) => s.endsWith('/$fileName'))) {
+      return spec.sizeBytes < smallModelBytes;
+    }
+  }
+  return false;
+}

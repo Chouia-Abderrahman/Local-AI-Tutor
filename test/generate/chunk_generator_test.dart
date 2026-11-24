@@ -4,6 +4,7 @@ import 'package:pdf_study_assistant/core/generate/chunk_generator.dart';
 import 'package:pdf_study_assistant/core/generate/json_model.dart';
 import 'package:pdf_study_assistant/core/generate/profile.dart';
 import 'package:pdf_study_assistant/core/llm/llm_engine.dart';
+import 'package:pdf_study_assistant/core/llm/model_catalog.dart';
 
 const _passage =
     'Osmosis is the movement of water across a selectively permeable '
@@ -252,6 +253,43 @@ void main() {
       expect(model.stages, ['mcq', 'blind']);
     });
 
+    test('a small model retries the facts that got no question', () async {
+      var mcqCalls = 0;
+      final model = _ScriptedModel({
+        'mcq': (_) {
+          mcqCalls++;
+          // First call answers fact 1 only; the retry gets just fact 2.
+          return {
+            'questions': mcqCalls == 1
+                ? [
+                    _mcq(1, q1, 'Hypotonic', [
+                      'Hypertonic',
+                      'Isotonic',
+                      'Saturated',
+                    ]),
+                  ]
+                : [
+                    _mcq(1, q2, 'It can burst', [
+                      'It shrinks',
+                      'It stays the same',
+                      'It divides',
+                    ]),
+                  ],
+          };
+        },
+        'blind': _blind({q1: 'Hypotonic', q2: 'It can burst'}),
+      });
+      final result = await ChunkGenerator(
+        model: model,
+        profile: GenerationProfile.preset(Quality.standard).forSmallModel(),
+        small: true,
+      ).questions(_input, facts);
+
+      expect(mcqCalls, 2);
+      expect(result.questions.map((q) => q.prompt), [q1, q2]);
+      expect(result.questions.map((q) => q.factIndex), [0, 1]);
+    });
+
     test(
       'Thorough: the critique rewrites a question the blind check failed',
       () async {
@@ -328,6 +366,18 @@ void main() {
         expect(model.stages, ['mcq', 'blind', 'critique', 'blind']);
       },
     );
+  });
+
+  test('small models get more checking, and are recognised by file', () {
+    final standard = GenerationProfile.preset(Quality.standard);
+    expect(standard.forSmallModel().candidatesPerFact, 2);
+    expect(standard.forSmallModel().blindRuns, 2);
+    final quick = GenerationProfile.preset(Quality.quick);
+    expect(quick.forSmallModel().candidatesPerFact, 1);
+    expect(isSmallModelFile('Qwen3.5-0.8B-Q4_0.gguf'), isTrue);
+    expect(isSmallModelFile('Qwen3-1.7B-Q4_0.gguf'), isFalse);
+    expect(isSmallModelFile('something-else.gguf'), isFalse);
+    expect(isSmallModelFile(null), isFalse);
   });
 
   test('profiles drop depths their quality cannot handle', () {

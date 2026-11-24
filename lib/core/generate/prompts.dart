@@ -80,10 +80,13 @@ List<LlmMessage> factsMessages({
   required String text,
   required String? language,
   required int count,
+  List<String> alreadyListed = const [],
 }) => [
   LlmMessage.system(_system(language)),
   LlmMessage.user(
     '${_passage(headingPath, text)}\n\n'
+    '${alreadyListed.isEmpty ? '' : 'These facts are already listed; choose '
+              'different ones:\n${alreadyListed.map((s) => '- $s').join('\n')}\n\n'}'
     'List the $count most important facts a student should learn from this '
     'passage (fewer if it has fewer). For each fact:\n'
     '- quote: copy, word for word, the one sentence of the passage that '
