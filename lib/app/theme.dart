@@ -32,6 +32,31 @@ abstract final class Brand {
   static const amber = Color(0xFFF0AE4C);
 }
 
+/// Accent colors the user can pick in Settings, the same set as the Verso
+/// flashcard app. Each has a tone for light mode (deep enough for text on
+/// paper, with white on it) and one for dark mode (with ink on it). Amber is
+/// the app icon's spark and the default.
+enum AccentColor {
+  amber('Amber', Color(0xFFA35F0B), Brand.amber),
+  ocean('Ocean', Color(0xFF0E7490), Color(0xFF4FD1C5)),
+  emerald('Emerald', Color(0xFF15805C), Color(0xFF4ADE9B)),
+  violet('Violet', Color(0xFF6D4AE0), Color(0xFF9B85FF)),
+  rose('Rose', Color(0xFFC2405E), Color(0xFFFF8FA8));
+
+  const AccentColor(this.label, this.light, this.dark);
+
+  final String label;
+  final Color light;
+  final Color dark;
+
+  Color resolve(Brightness brightness) =>
+      brightness == Brightness.dark ? dark : light;
+
+  /// Text and icons drawn on the accent.
+  Color onResolve(Brightness brightness) =>
+      brightness == Brightness.dark ? Brand.ink : Colors.white;
+}
+
 /// Colors outside the Material color scheme, for both brightnesses.
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
@@ -57,8 +82,8 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.shadow,
   });
 
-  /// Amber: progress, highlights, the AI spark, primary buttons. Deeper in
-  /// light mode, so text in it stays readable on paper.
+  /// The chosen [AccentColor]: progress, highlights, the AI spark, primary
+  /// buttons.
   final Color accent;
   final Color onAccent;
 
@@ -140,9 +165,12 @@ class AppColors extends ThemeExtension<AppColors> {
     shadow: shadow,
   );
 
-  static final light = _make(
-    accent: const Color(0xFFA35F0B),
-    onAccent: Colors.white,
+  static final light = lightFor(AccentColor.amber);
+  static final dark = darkFor(AccentColor.amber);
+
+  static AppColors lightFor(AccentColor accent) => _make(
+    accent: accent.light,
+    onAccent: accent.onResolve(Brightness.light),
     soft: 0.10,
     success: const Color(0xFF15805C),
     // Orange, so a shaky answer doesn't look like the amber accent.
@@ -163,9 +191,9 @@ class AppColors extends ThemeExtension<AppColors> {
     shadow: Brand.ink,
   );
 
-  static final dark = _make(
-    accent: Brand.amber,
-    onAccent: Brand.ink,
+  static AppColors darkFor(AccentColor accent) => _make(
+    accent: accent.dark,
+    onAccent: accent.onResolve(Brightness.dark),
     soft: 0.14,
     success: const Color(0xFF47D19A),
     warning: const Color(0xFFFF9457),
@@ -329,8 +357,10 @@ abstract final class AppTheme {
     );
   }
 
-  static ThemeData light() => _build(Brightness.light, AppColors.light);
-  static ThemeData dark() => _build(Brightness.dark, AppColors.dark);
+  static ThemeData light([AccentColor accent = AccentColor.amber]) =>
+      _build(Brightness.light, AppColors.lightFor(accent));
+  static ThemeData dark([AccentColor accent = AccentColor.amber]) =>
+      _build(Brightness.dark, AppColors.darkFor(accent));
 
   static TextTheme _textTheme(ColorScheme scheme, AppColors colors) {
     final ink = scheme.onSurface;
@@ -469,9 +499,6 @@ abstract final class AppTheme {
           foregroundColor: colors.accent,
           textStyle: text.labelLarge,
         ),
-      ),
-      iconButtonTheme: IconButtonThemeData(
-        style: IconButton.styleFrom(foregroundColor: colors.muted),
       ),
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: colors.accent,
@@ -678,9 +705,11 @@ abstract final class AppTheme {
           TargetPlatform.windows: FadeForwardsPageTransitionsBuilder(),
         },
       ),
-      // No iconTheme color: IconButton takes a non-default ambient icon color
-      // as its foreground for every variant, which hid the white icon of
-      // filled buttons. App bars and the navigation bar set their own.
+      // No iconTheme color and no iconButtonTheme: either becomes the
+      // foreground of every IconButton variant, which painted the send
+      // button's arrow gray on the accent. The defaults already draw plain
+      // icon buttons in onSurfaceVariant (muted) and filled ones in
+      // onPrimary. App bars and the navigation bar set their own.
     );
   }
 }

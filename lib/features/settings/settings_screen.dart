@@ -113,36 +113,121 @@ class SettingsScreen extends ConsumerWidget {
   }
 }
 
-/// System, light or dark.
+/// System, light or dark, and the accent color.
 class _ThemePicker extends ConsumerWidget {
   const _ThemePicker();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(themeModeProvider);
+    final accent = ref.watch(accentProvider);
     return Panel(
-      child: SegmentedButton<ThemeMode>(
-        showSelectedIcon: false,
-        segments: const [
-          ButtonSegment(
-            value: ThemeMode.system,
-            icon: Icon(Icons.brightness_auto_outlined, size: 18),
-            label: Text('System'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SegmentedButton<ThemeMode>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(
+                value: ThemeMode.system,
+                icon: Icon(Icons.brightness_auto_outlined, size: 18),
+                label: Text('System'),
+              ),
+              ButtonSegment(
+                value: ThemeMode.light,
+                icon: Icon(Icons.light_mode_outlined, size: 18),
+                label: Text('Light'),
+              ),
+              ButtonSegment(
+                value: ThemeMode.dark,
+                icon: Icon(Icons.dark_mode_outlined, size: 18),
+                label: Text('Dark'),
+              ),
+            ],
+            selected: {mode},
+            onSelectionChanged: (s) =>
+                ref.read(themeModeProvider.notifier).set(s.single),
           ),
-          ButtonSegment(
-            value: ThemeMode.light,
-            icon: Icon(Icons.light_mode_outlined, size: 18),
-            label: Text('Light'),
+          const SizedBox(height: 18),
+          Text('Accent', style: context.text.titleSmall),
+          const SizedBox(height: 2),
+          Text(
+            accent == AccentColor.amber
+                ? '${accent.label}, like the app icon'
+                : accent.label,
+            style: context.text.bodySmall,
           ),
-          ButtonSegment(
-            value: ThemeMode.dark,
-            icon: Icon(Icons.dark_mode_outlined, size: 18),
-            label: Text('Dark'),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (final option in AccentColor.values) ...[
+                if (option != AccentColor.values.first)
+                  const SizedBox(width: 10),
+                Expanded(
+                  child: _AccentSwatch(
+                    accent: option,
+                    selected: option == accent,
+                    onTap: () => ref.read(accentProvider.notifier).set(option),
+                  ),
+                ),
+              ],
+            ],
           ),
         ],
-        selected: {mode},
-        onSelectionChanged: (s) =>
-            ref.read(themeModeProvider.notifier).set(s.single),
+      ),
+    );
+  }
+}
+
+/// One accent choice: a dot of the color on a wash of it.
+class _AccentSwatch extends StatelessWidget {
+  const _AccentSwatch({
+    required this.accent,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final AccentColor accent;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final brightness = Theme.of(context).brightness;
+    final color = accent.resolve(brightness);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: '${accent.label} accent',
+      child: GestureDetector(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          height: 44,
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: selected ? 0.22 : 0.10),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: selected ? color : Colors.transparent,
+              width: 1.6,
+            ),
+          ),
+          child: Center(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              width: selected ? 20 : 16,
+              height: selected ? 20 : 16,
+              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+              child: selected
+                  ? Icon(
+                      Icons.check_rounded,
+                      size: 13,
+                      color: accent.onResolve(brightness),
+                    )
+                  : null,
+            ),
+          ),
+        ),
       ),
     );
   }

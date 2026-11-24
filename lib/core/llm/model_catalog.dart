@@ -28,18 +28,32 @@ class ModelSpec {
   String get fileName => source.split('/').last;
 }
 
-/// The Qwen3.5 models first, largest to smallest, then the alternatives. All
-/// are instruct models quantized to Q4_0 by unsloth: llama.cpp repacks Q4_0 into
-/// faster ARM CPU kernels, and its Adreno OpenCL backend is tuned for it.
-/// Q4_K_M, used before, is often slower on phones.
+/// Ordered from lightest to heaviest. All are instruct models quantized to
+/// Q4_0 by unsloth: llama.cpp repacks Q4_0 into faster ARM CPU kernels, and
+/// its Adreno OpenCL backend is tuned for it. Q4_K_M, used before, is often
+/// slower on phones.
 const List<ModelSpec> modelCatalog = [
   ModelSpec(
-    id: 'qwen3.5-4b',
-    name: 'Qwen3.5 4B',
-    source: 'hf://unsloth/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q4_0.gguf',
-    legacySources: ['hf://unsloth/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q4_K_M.gguf'],
-    sizeBytes: 2583221408,
-    summary: 'The best questions, and the slowest.',
+    id: 'qwen3.5-0.8b',
+    name: 'Qwen3.5 0.8B',
+    source: 'hf://unsloth/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_0.gguf',
+    legacySources: ['hf://unsloth/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_K_M.gguf'],
+    sizeBytes: 507154688,
+    summary: 'The fastest, with the weakest questions.',
+  ),
+  ModelSpec(
+    id: 'gemma3-1b',
+    name: 'Gemma 3 1B',
+    source: 'hf://unsloth/gemma-3-1b-it-GGUF/gemma-3-1b-it-Q4_0.gguf',
+    sizeBytes: 721918496,
+    summary: 'Small and fast, with natural wording.',
+  ),
+  ModelSpec(
+    id: 'qwen3-1.7b',
+    name: 'Qwen3 1.7B',
+    source: 'hf://unsloth/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q4_0.gguf',
+    sizeBytes: 1056782912,
+    summary: 'An older design that can run faster than Qwen3.5 2B.',
   ),
   ModelSpec(
     id: 'qwen3.5-2b',
@@ -50,27 +64,12 @@ const List<ModelSpec> modelCatalog = [
     summary: 'Good questions at a middle speed.',
   ),
   ModelSpec(
-    id: 'qwen3.5-0.8b',
-    name: 'Qwen3.5 0.8B',
-    source: 'hf://unsloth/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_0.gguf',
-    legacySources: ['hf://unsloth/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_K_M.gguf'],
-    sizeBytes: 507154688,
-    summary: 'The fastest, with the weakest questions.',
-  ),
-  // Alternatives when the Qwen3.5 models feel slow.
-  ModelSpec(
-    id: 'qwen3-1.7b',
-    name: 'Qwen3 1.7B',
-    source: 'hf://unsloth/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q4_0.gguf',
-    sizeBytes: 1056782912,
-    summary: 'An older design that can run faster than Qwen3.5 2B.',
-  ),
-  ModelSpec(
-    id: 'gemma3-1b',
-    name: 'Gemma 3 1B',
-    source: 'hf://unsloth/gemma-3-1b-it-GGUF/gemma-3-1b-it-Q4_0.gguf',
-    sizeBytes: 721918496,
-    summary: 'Small and fast, with natural wording.',
+    id: 'qwen3.5-4b',
+    name: 'Qwen3.5 4B',
+    source: 'hf://unsloth/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q4_0.gguf',
+    legacySources: ['hf://unsloth/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q4_K_M.gguf'],
+    sizeBytes: 2583221408,
+    summary: 'The best questions, and the slowest.',
   ),
 ];
 

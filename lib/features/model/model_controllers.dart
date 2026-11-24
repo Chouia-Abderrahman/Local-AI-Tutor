@@ -337,6 +337,8 @@ final installedModelsProvider = FutureProvider<List<InstalledModel>>((
       ),
     );
   }
+  // Lightest first, as in the catalog.
+  models.sort((a, b) => a.sizeBytes.compareTo(b.sizeBytes));
   return models;
 });
 
