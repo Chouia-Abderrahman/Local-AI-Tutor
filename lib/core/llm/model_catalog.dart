@@ -39,21 +39,21 @@ const List<ModelSpec> modelCatalog = [
     source: 'hf://unsloth/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_0.gguf',
     legacySources: ['hf://unsloth/Qwen3.5-0.8B-GGUF/Qwen3.5-0.8B-Q4_K_M.gguf'],
     sizeBytes: 507154688,
-    summary: 'The fastest, with the weakest questions.',
+    summary: 'The lightest and fastest; its questions are the weakest.',
   ),
   ModelSpec(
     id: 'gemma3-1b',
     name: 'Gemma 3 1B',
     source: 'hf://unsloth/gemma-3-1b-it-GGUF/gemma-3-1b-it-Q4_0.gguf',
     sizeBytes: 721918496,
-    summary: 'Small and fast, with natural wording.',
+    summary: 'Light and fast, with natural wording.',
   ),
   ModelSpec(
     id: 'qwen3-1.7b',
     name: 'Qwen3 1.7B',
     source: 'hf://unsloth/Qwen3-1.7B-GGUF/Qwen3-1.7B-Q4_0.gguf',
     sizeBytes: 1056782912,
-    summary: 'An older design that can run faster than Qwen3.5 2B.',
+    summary: 'Mid-weight; often faster than Qwen3.5 2B.',
   ),
   ModelSpec(
     id: 'qwen3.5-2b',
@@ -61,7 +61,7 @@ const List<ModelSpec> modelCatalog = [
     source: 'hf://unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q4_0.gguf',
     legacySources: ['hf://unsloth/Qwen3.5-2B-GGUF/Qwen3.5-2B-Q4_K_M.gguf'],
     sizeBytes: 1214873856,
-    summary: 'Good questions at a middle speed.',
+    summary: 'Mid-weight, with good questions.',
   ),
   ModelSpec(
     id: 'qwen3.5-4b',
@@ -69,7 +69,7 @@ const List<ModelSpec> modelCatalog = [
     source: 'hf://unsloth/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q4_0.gguf',
     legacySources: ['hf://unsloth/Qwen3.5-4B-GGUF/Qwen3.5-4B-Q4_K_M.gguf'],
     sizeBytes: 2583221408,
-    summary: 'The best questions, and the slowest.',
+    summary: 'The heaviest and slowest, with the best questions.',
   ),
 ];
 

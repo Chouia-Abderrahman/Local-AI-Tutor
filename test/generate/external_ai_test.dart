@@ -126,6 +126,81 @@ void main() {
     expect(again.problem, isNotNull);
   });
 
+  test('more questions for a passage that already has some', () async {
+    await importExternalAnswer(
+      repo: repo,
+      documentId: documentId,
+      text: jsonEncode({
+        'passages': [
+          {
+            'id': chunkId,
+            'facts': [
+              fact(
+                quote: _hypotonic,
+                term: 'burst',
+                mc: mcq(
+                  'What do hypotonic solutions do to animal cells?',
+                  'Make them swell',
+                ),
+              ),
+            ],
+          },
+        ],
+      }),
+    );
+    final before = await db.select(db.questions).get();
+    final factId = (await db.select(db.facts).get()).single.id;
+
+    final more = await morePassages(repo, [chunkId]);
+    expect(more.single.facts.single.id, factId);
+    expect(more.single.facts.single.blanked, ['burst']);
+    final prompt = exportMoreParts(more).single.prompt;
+    expect(prompt, contains('fact $factId'));
+    expect(prompt, contains('Already asked'));
+
+    final summary = await importExternalAnswer(
+      repo: repo,
+      documentId: documentId,
+      text: jsonEncode({
+        'passages': [
+          {
+            'id': chunkId,
+            'more': [
+              {
+                'fact': factId,
+                'multiple_choice': {
+                  'question': 'Which cells can burst in such a solution?',
+                  'answer': 'Animal cells',
+                  'distractors': ['Seeds', 'Crystals', 'Pebbles'],
+                  'explanation': 'The passage says so.',
+                },
+                'flashcard': {
+                  'front': 'What can happen to animal cells that swell?',
+                  'back': 'They can burst',
+                },
+                'blank': 'swell',
+              },
+              // Not a fact of this passage: ignored.
+              {'fact': 99999, 'blank': 'water'},
+            ],
+          },
+        ],
+      }),
+    );
+    expect(summary.problem, isNull);
+    expect(summary.passages, 1);
+    expect(summary.questions, 3);
+
+    final after = await db.select(db.questions).get();
+    expect(after, hasLength(before.length + 3));
+    // The old questions stay.
+    expect(after.map((q) => q.id), containsAll(before.map((q) => q.id)));
+    expect(after.where((q) => q.type == 'cloze').map((q) => q.answer), {
+      'burst',
+      'swell',
+    });
+  });
+
   test('bad answers say what is wrong', () async {
     final none = await importExternalAnswer(
       repo: repo,

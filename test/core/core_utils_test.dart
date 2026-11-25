@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pdf_study_assistant/core/device/device_memory.dart';
 import 'package:pdf_study_assistant/core/llm/model_catalog.dart';
 import 'package:pdf_study_assistant/core/util/serial_queue.dart';
 
@@ -27,17 +26,6 @@ void main() {
         expect(await next, 42);
       },
     );
-  });
-
-  group('parseMemTotal', () {
-    test('reads MemTotal in KiB', () {
-      const meminfo = 'MemTotal:        7841236 kB\nMemFree:  100 kB\n';
-      expect(parseMemTotal(meminfo), 7841236 * 1024);
-    });
-
-    test('returns null without a MemTotal line', () {
-      expect(parseMemTotal('MemFree: 100 kB'), isNull);
-    });
   });
 
   test('formatBytes', () {

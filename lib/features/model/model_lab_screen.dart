@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../app/ui.dart';
 import '../../core/llm/installed_model.dart';
@@ -26,7 +25,6 @@ class _ModelLabScreenState extends ConsumerState<ModelLabScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final ramBytes = ref.watch(totalMemoryProvider).value;
     final downloads = ref.watch(modelDownloadsProvider);
     final active = ref.watch(activeModelProvider);
     final installed = ref.watch(installedModelsProvider).value ?? const [];
@@ -56,34 +54,6 @@ class _ModelLabScreenState extends ConsumerState<ModelLabScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(Tokens.gutter, 4, Tokens.gutter, 32),
         children: [
-          Panel(
-            child: Row(
-              children: [
-                Icon(Icons.smartphone, color: context.colors.muted),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        ramBytes == null
-                            ? 'This phone'
-                            : 'This phone: '
-                                  '${(ramBytes / (1024 * 1024 * 1024)).toStringAsFixed(1)} GB of RAM',
-                        style: context.text.titleSmall,
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Pick any model below. Documents and conversations '
-                        'can each use another one.',
-                        style: context.text.bodySmall,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
           SectionLabel(
             'On this phone',
             trailing: Text(

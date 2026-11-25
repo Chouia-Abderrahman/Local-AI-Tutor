@@ -10,6 +10,7 @@ import 'dart:convert';
 import '../llm/json_text.dart';
 import '../llm/llm_engine.dart';
 import '../text/matching.dart';
+import '../ingest/chunker.dart' show estimateTokens;
 import 'chunk_generator.dart';
 import 'generation_repository.dart';
 import 'json_model.dart';
@@ -37,16 +38,39 @@ class ExportPart {
 List<ExportPart> exportParts(
   List<PassageInput> passages, {
   int tokensPerPart = 5000,
+}) => _parts(
+  passages,
+  tokens: (p) => p.tokens,
+  tokensPerPart: tokensPerPart,
+  prompt: (group, part, of) => exportPrompt(group, part: part, of: of),
+);
+
+/// Prompts asking for more questions about passages that already have some.
+List<ExportPart> exportMoreParts(
+  List<MorePassage> passages, {
+  int tokensPerPart = 5000,
+}) => _parts(
+  passages,
+  tokens: (p) => p.tokens,
+  tokensPerPart: tokensPerPart,
+  prompt: (group, part, of) => exportMorePrompt(group, part: part, of: of),
+);
+
+List<ExportPart> _parts<T>(
+  List<T> items, {
+  required int Function(T) tokens,
+  required int tokensPerPart,
+  required String Function(List<T> group, int part, int of) prompt,
 }) {
-  final groups = <List<PassageInput>>[];
-  var tokens = 0;
-  for (final passage in passages) {
-    if (groups.isEmpty || tokens + passage.tokens > tokensPerPart) {
+  final groups = <List<T>>[];
+  var used = 0;
+  for (final item in items) {
+    if (groups.isEmpty || used + tokens(item) > tokensPerPart) {
       groups.add([]);
-      tokens = 0;
+      used = 0;
     }
-    groups.last.add(passage);
-    tokens += passage.tokens;
+    groups.last.add(item);
+    used += tokens(item);
   }
   return [
     for (final (i, group) in groups.indexed)
@@ -54,9 +78,161 @@ List<ExportPart> exportParts(
         number: i + 1,
         total: groups.length,
         passages: group.length,
-        prompt: exportPrompt(group, part: i + 1, of: groups.length),
+        prompt: prompt(group, i + 1, groups.length),
       ),
   ];
+}
+
+/// A fact that already has questions, with what it has.
+class ExistingFact {
+  const ExistingFact({
+    required this.id,
+    required this.statement,
+    required this.quote,
+    this.asked = const [],
+    this.blanked = const [],
+  });
+
+  final int id;
+  final String statement;
+  final String quote;
+
+  /// Its multiple-choice questions and flashcard fronts.
+  final List<String> asked;
+
+  /// The words its fill-in-the-blank cards hide.
+  final List<String> blanked;
+}
+
+/// A passage that already has facts, for asking an outside AI for more.
+class MorePassage {
+  const MorePassage(this.passage, this.facts);
+
+  final PassageInput passage;
+  final List<ExistingFact> facts;
+
+  int get tokens =>
+      passage.tokens +
+      facts.fold(
+        0,
+        (n, f) =>
+            n +
+            estimateTokens(
+              '${f.statement} ${f.quote} ${f.asked.join(' ')} '
+              '${f.blanked.join(' ')}',
+            ),
+      );
+}
+
+/// The passages of [chunkIds] that have facts, each with its facts and what
+/// they already have.
+Future<List<MorePassage>> morePassages(
+  GenerationRepository repo,
+  Iterable<int> chunkIds,
+) async {
+  final result = <MorePassage>[];
+  for (final id in chunkIds) {
+    final byKind = {
+      for (final kind in MoreKind.values)
+        kind: await repo.factsForMore(id, kind),
+    };
+    final facts = byKind[MoreKind.mcq]!;
+    if (facts.isEmpty) continue;
+    List<String> existing(MoreKind kind, int factId) => [
+      for (final f in byKind[kind]!)
+        if (f.id == factId) ...f.existing,
+    ];
+    result.add(
+      MorePassage((await repo.passage(id)).$1, [
+        for (final f in facts)
+          ExistingFact(
+            id: f.id,
+            statement: f.statement,
+            quote: f.quote,
+            asked: [...f.existing, ...existing(MoreKind.flashcard, f.id)],
+            blanked: existing(MoreKind.cloze, f.id),
+          ),
+      ]),
+    );
+  }
+  return result;
+}
+
+String exportMorePrompt(
+  List<MorePassage> passages, {
+  int part = 1,
+  int of = 1,
+}) {
+  final language = languageName(
+    passages.isEmpty ? null : passages.first.passage.language,
+  );
+  final b = StringBuffer()
+    ..writeln(
+      'You write more study questions about passages of a textbook'
+      '${of > 1 ? ' (part $part of $of)' : ''}. Use only what each passage '
+      'says; never add facts from your own knowledge. Write in $language.',
+    )
+    ..writeln()
+    ..writeln(
+      'Each passage below lists its facts, each with an id and the '
+      'questions it already has. For EACH fact, write NEW material that asks '
+      'something different from what it already has:',
+    )
+    ..writeln(
+      '- multiple_choice: "question", "answer", "distractors" (exactly 3 '
+      'wrong answers) and "explanation" (one sentence saying why the answer '
+      'is right).',
+    )
+    ..writeln(
+      '- flashcard: "front" (a question that does not contain the answer) '
+      'and "back" (the short answer, in a few words).',
+    )
+    ..writeln(
+      '- blank: a key word or short phrase (1 to 4 words) copied exactly '
+      'from the fact\'s quote, that is not one already blanked.',
+    )
+    ..writeln()
+    ..writeln(_mcqRules)
+    ..writeln()
+    ..writeln(
+      'Reply with ONLY one JSON object, in this shape, and nothing else:',
+    )
+    ..writeln(
+      '{"passages": [{"id": 12, "more": [{"fact": 345, '
+      '"multiple_choice": {"question": "...", "answer": "...", '
+      '"distractors": ["...", "...", "..."], "explanation": "..."}, '
+      '"flashcard": {"front": "...", "back": "..."}, "blank": "..."}]}]}',
+    )
+    ..writeln(
+      'Use the passage and fact ids exactly as given. Include every fact.',
+    )
+    ..writeln();
+  for (final more in passages) {
+    final passage = more.passage;
+    b
+      ..writeln('=== PASSAGE id=${passage.chunkId} ===')
+      ..writeln('Section: ${passage.headingPath}')
+      ..writeln(passage.text)
+      ..writeln()
+      ..writeln('Facts:');
+    for (final fact in more.facts) {
+      b.writeln(
+        '- fact ${fact.id}: ${fact.statement} (quote: "${fact.quote}")',
+      );
+      if (fact.asked.isNotEmpty) {
+        b.writeln(
+          '  Already asked: ${fact.asked.map((q) => '"$q"').join('; ')}',
+        );
+      }
+      if (fact.blanked.isNotEmpty) {
+        b.writeln(
+          '  Already blanked: ${fact.blanked.map((w) => '"$w"').join('; ')}',
+        );
+      }
+    }
+    b.writeln();
+  }
+  return b.toString().trimRight();
 }
 
 String exportPrompt(List<PassageInput> passages, {int part = 1, int of = 1}) {
@@ -97,15 +273,7 @@ String exportPrompt(List<PassageInput> passages, {int part = 1, int of = 1}) {
       'right).',
     )
     ..writeln()
-    ..writeln(
-      'Multiple-choice rules: the correct answer follows from the '
-      'passage and is short (a word or phrase of at most 12 words, not a '
-      'copied sentence). The three wrong answers are plausible, the same '
-      'kind of thing as the answer and about as long, but clearly wrong '
-      'according to the passage; never use something the passage says is '
-      'true. No "all of the above" or "none of the above". The question '
-      'must not contain the answer.',
-    )
+    ..writeln(_mcqRules)
     ..writeln()
     ..writeln(
       'Reply with ONLY one JSON object, in this shape, and nothing '
@@ -132,6 +300,14 @@ String exportPrompt(List<PassageInput> passages, {int part = 1, int of = 1}) {
   }
   return b.toString().trimRight();
 }
+
+const _mcqRules =
+    'Multiple-choice rules: the correct answer follows from the passage and '
+    'is short (a word or phrase of at most 12 words, not a copied sentence). '
+    'The three wrong answers are plausible, the same kind of thing as the '
+    'answer and about as long, but clearly wrong according to the passage; '
+    'never use something the passage says is true. No "all of the above" or '
+    '"none of the above". The question must not contain the answer.';
 
 /// What an import did.
 class ImportSummary {
@@ -233,6 +409,19 @@ Future<ImportSummary> importExternalAnswer({
 
   for (final entry in entries) {
     final id = (entry['id'] as num?)?.toInt();
+    if (entry['more'] is List) {
+      final added = id == null
+          ? null
+          : await _importMore(repo, documentId, id, entry['more'] as List);
+      if (added == null) {
+        skipped++;
+      } else {
+        passagesDone++;
+        questionCount += added.kept;
+        rejected += added.rejected;
+      }
+      continue;
+    }
     final rawFacts = [
       for (final f in (entry['facts'] as List? ?? const []))
         if (f is Map) Map<String, Object?>.from(f),
@@ -323,7 +512,114 @@ Future<ImportSummary> importExternalAnswer({
     skipped: skipped,
     problem: passagesDone == 0
         ? 'Nothing was added: the passages are unknown, from another '
-              'document, or already have questions.'
+              'document, or already have questions (for those, export '
+              '"More questions").'
         : null,
   );
+}
+
+/// Adds an outside AI's extra questions to the facts of passage [chunkId],
+/// kind by kind, through the same checks as "add more" on the phone. Null
+/// when the passage is unknown, from another document or has no facts.
+Future<({int kept, int rejected})?> _importMore(
+  GenerationRepository repo,
+  int documentId,
+  int chunkId,
+  List<Object?> more,
+) async {
+  final chunk = await repo.chunkOrNull(chunkId);
+  if (chunk == null ||
+      chunk.documentId != documentId ||
+      !await repo.hasFacts(chunkId)) {
+    return null;
+  }
+  final byFact = <int, Map<String, Object?>>{
+    for (final item in more)
+      if (item is Map && item['fact'] is num)
+        (item['fact'] as num).toInt(): Map<String, Object?>.from(item),
+  };
+  final (passage, _) = await repo.passage(chunkId);
+  final profile = GenerationProfile.imported();
+  var kept = 0, rejected = 0;
+
+  for (final kind in MoreKind.values) {
+    final facts = await repo.factsForMore(chunkId, kind);
+    // The generator asks in batches of facts, numbering them from 1; this
+    // answers each batch with what the outside AI wrote for those facts.
+    List<Map<String, Object?>> answers(
+      int call,
+      Map<String, Object?>? Function(Map<String, Object?> item) pick,
+    ) => [
+      for (final (i, fact)
+          in facts
+              .skip(call * ChunkGenerator.normalBatch)
+              .take(ChunkGenerator.normalBatch)
+              .indexed)
+        if (byFact[fact.id] case final item?)
+          if (pick(item) case final answer?) {'fact': i + 1, ...answer},
+    ];
+    Map<String, Object?>? asMap(Object? value) =>
+        value is Map ? Map<String, Object?>.from(value) : null;
+
+    final wanted = facts.where((f) {
+      final item = byFact[f.id];
+      return item != null &&
+          switch (kind) {
+            MoreKind.mcq => item['multiple_choice'] is Map,
+            MoreKind.flashcard => item['flashcard'] is Map,
+            MoreKind.cloze => '${item['blank'] ?? ''}'.trim().isNotEmpty,
+          };
+    });
+    if (wanted.isEmpty) continue;
+
+    final QuestionsResult result;
+    switch (kind) {
+      case MoreKind.mcq:
+        result =
+            await ChunkGenerator(
+              model: _ReplayModel({
+                'mcq': (call) => {
+                  'questions': answers(
+                    call,
+                    (item) => asMap(item['multiple_choice']),
+                  ),
+                },
+              }),
+              profile: profile,
+            ).questions(
+              passage,
+              facts,
+              existingQuestions: await repo.existingQuestionTexts(documentId),
+            );
+      case MoreKind.flashcard:
+        result = await ChunkGenerator(
+          model: _ReplayModel({
+            'flashcards': (call) => {
+              'cards': answers(call, (item) => asMap(item['flashcard'])),
+            },
+          }),
+          profile: profile,
+        ).moreFlashcards(passage, facts);
+      case MoreKind.cloze:
+        result = await ChunkGenerator(
+          model: _ReplayModel({
+            'blanks': (call) => {
+              'terms': answers(call, (item) => {'term': item['blank']}),
+            },
+          }),
+          profile: profile,
+        ).moreClozes(passage, facts);
+    }
+    await repo.saveQuestions(
+      chunk: chunk,
+      facts: facts,
+      result: result,
+      profile: profile,
+      modelId: externalModelId,
+      replace: false,
+    );
+    kept += result.questions.length;
+    rejected += result.rejections.length;
+  }
+  return (kept: kept, rejected: rejected);
 }

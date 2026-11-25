@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../core/db/database.dart';
-import '../core/device/device_memory.dart';
 import '../core/llm/llamadart_engine.dart';
 import '../core/llm/llm_engine.dart';
 import '../core/llm/model_store.dart';
@@ -24,9 +23,4 @@ final llmEngineProvider = Provider<LlmEngine>((ref) {
 
 final modelStoreProvider = FutureProvider<ModelStore>(
   (ref) => ModelStore.open(),
-);
-
-/// Total device RAM in bytes, or null when unknown.
-final totalMemoryProvider = FutureProvider<int?>(
-  (ref) => readTotalMemoryBytes(),
 );

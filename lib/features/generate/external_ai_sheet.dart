@@ -34,8 +34,11 @@ class _ExternalAiSheet extends ConsumerStatefulWidget {
 
 class _ExternalAiSheetState extends ConsumerState<_ExternalAiSheet> {
   final _answer = TextEditingController();
-  List<ExportPart>? _parts;
-  int _alreadyDone = 0;
+  List<ExportPart>? _newParts;
+  List<ExportPart>? _moreParts;
+
+  /// Export passages that already have questions, asking for more.
+  bool _more = false;
   Object? _error;
   bool _importing = false;
   ImportSummary? _summary;
@@ -61,18 +64,22 @@ class _ExternalAiSheetState extends ConsumerState<_ExternalAiSheet> {
         widget.sectionId == null ? null : [widget.sectionId!],
       );
       final passages = <PassageInput>[];
-      var done = 0;
+      final done = <int>[];
       for (final chunk in chunks) {
         if (await repo.hasFacts(chunk.id)) {
-          done++;
-          continue;
+          done.add(chunk.id);
+        } else {
+          passages.add((await repo.passage(chunk.id)).$1);
         }
-        passages.add((await repo.passage(chunk.id)).$1);
       }
+      final more = exportMoreParts(await morePassages(repo, done));
       if (!mounted) return;
+      final firstLoad = _newParts == null;
       setState(() {
-        _parts = exportParts(passages);
-        _alreadyDone = done;
+        _newParts = exportParts(passages);
+        _moreParts = more;
+        // Open on the kind of export there is something for.
+        if (firstLoad) _more = passages.isEmpty && more.isNotEmpty;
       });
     } on Object catch (error) {
       if (mounted) setState(() => _error = error);
@@ -117,7 +124,7 @@ class _ExternalAiSheetState extends ConsumerState<_ExternalAiSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final parts = _parts;
+    final parts = _more ? _moreParts : _newParts;
     final summary = _summary;
     return SafeArea(
       child: Padding(
@@ -140,15 +147,39 @@ class _ExternalAiSheetState extends ConsumerState<_ExternalAiSheet> {
                 style: context.text.bodySmall,
               ),
               const SectionLabel('1. Copy a prompt'),
+              SegmentedButton<bool>(
+                showSelectedIcon: false,
+                segments: const [
+                  ButtonSegment(value: false, label: Text('New passages')),
+                  ButtonSegment(value: true, label: Text('More questions')),
+                ],
+                selected: {_more},
+                onSelectionChanged: (s) => setState(() {
+                  _more = s.single;
+                  _copied = null;
+                }),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                _more
+                    ? 'For passages that already have questions: asks for '
+                          'new ones that differ from them.'
+                    : 'For passages without questions yet: finds the facts '
+                          'and writes every kind of question.',
+                style: context.text.bodySmall,
+              ),
+              const SizedBox(height: 10),
               if (_error != null)
                 Text('$_error', style: context.text.bodySmall)
               else if (parts == null)
                 const LinearProgressIndicator()
               else if (parts.isEmpty)
                 Text(
-                  _alreadyDone > 0
-                      ? 'Every passage here already has questions.'
-                      : 'No passages here.',
+                  _more
+                      ? 'No passage here has questions yet. Use New '
+                            'passages first.'
+                      : 'Every passage here already has questions. Use More '
+                            'questions to add to them.',
                   style: context.text.bodyMedium,
                 )
               else ...[
@@ -169,8 +200,7 @@ class _ExternalAiSheetState extends ConsumerState<_ExternalAiSheet> {
                     ),
                   ),
                 Text(
-                  'Paste each part into a new chat, one at a time. '
-                  '${_alreadyDone > 0 ? '${plural(_alreadyDone, 'passage')} that already have questions are left out. ' : ''}',
+                  'Paste each part into a new chat, one at a time.',
                   style: context.text.bodySmall,
                 ),
               ],
