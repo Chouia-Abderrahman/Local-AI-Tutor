@@ -126,6 +126,7 @@ class Panel extends StatelessWidget {
     this.color,
     this.borderColor,
     this.onTap,
+    this.onLongPress,
   });
 
   final Widget child;
@@ -133,6 +134,7 @@ class Panel extends StatelessWidget {
   final Color? color;
   final Color? borderColor;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
 
   @override
   Widget build(BuildContext context) {
@@ -159,7 +161,9 @@ class Panel extends StatelessWidget {
           side: BorderSide(color: borderColor ?? context.colors.hairline),
         ),
         clipBehavior: Clip.antiAlias,
-        child: onTap == null ? content : InkWell(onTap: onTap, child: content),
+        child: onTap == null && onLongPress == null
+            ? content
+            : InkWell(onTap: onTap, onLongPress: onLongPress, child: content),
       ),
     );
   }

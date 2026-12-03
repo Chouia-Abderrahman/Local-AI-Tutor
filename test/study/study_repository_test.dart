@@ -96,7 +96,7 @@ void main() {
     () async {
       await addFact('osmosis moves water', importance: 1);
       final key = await addFact('ATP stores energy', importance: 3);
-      final session = await repo.buildSession(documentId: documentId);
+      final session = await repo.buildSession(documentIds: [documentId]);
       expect(session, hasLength(2));
       expect(session.first.fact.id, key);
       expect(session.first.isNew, isTrue);
@@ -104,6 +104,48 @@ void main() {
       expect(session.first.pageStart, 3);
     },
   );
+
+  test('a session can mix the questions of several documents', () async {
+    final first = documentId;
+    await addFact('osmosis moves water');
+    documentId = await db
+        .into(db.documents)
+        .insert(DocumentsCompanion.insert(title: 'Chem', sha256: 'z'));
+    sectionId = await db
+        .into(db.sections)
+        .insert(
+          SectionsCompanion.insert(
+            documentId: documentId,
+            title: 'Bonds',
+            level: 1,
+            ord: 0,
+            pageStart: 1,
+            pageEnd: 1,
+          ),
+        );
+    chunkId = await db
+        .into(db.chunks)
+        .insert(
+          ChunksCompanion.insert(
+            documentId: documentId,
+            sectionId: sectionId,
+            ord: 0,
+            body: 'text',
+            headingPath: 'Bonds',
+            pageStart: 1,
+            pageEnd: 1,
+            tokenEstimate: 10,
+            sha256: 'w',
+          ),
+        );
+    await addFact('ions carry charge');
+
+    expect(await repo.buildSession(documentIds: [first]), hasLength(1));
+    expect(
+      await repo.buildSession(documentIds: [first, documentId]),
+      hasLength(2),
+    );
+  });
 
   test('reviews schedule the card; a lapse comes back soon', () async {
     final fact = await addFact('osmosis moves water');

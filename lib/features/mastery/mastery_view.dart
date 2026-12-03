@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../app/providers.dart';
 import '../../app/theme.dart';
 import '../../app/ui.dart';
 import '../../core/study/mastery.dart';
@@ -21,13 +22,32 @@ final masteryProvider = FutureProvider.family<List<TopicMastery>, int>((
 });
 
 /// Mastery color: gray when not started, then rust through amber to green.
-Color masteryColor(BuildContext context, TopicMastery topic) {
-  if (!topic.started) return context.scheme.surfaceContainerHighest;
+Color masteryColor(BuildContext context, TopicMastery topic) =>
+    masteryShade(context, started: topic.started, mastery: topic.mastery);
+
+Color masteryShade(
+  BuildContext context, {
+  required bool started,
+  required double mastery,
+}) {
+  if (!started) return context.scheme.surfaceContainerHighest;
   final colors = context.colors;
-  final m = topic.mastery.clamp(0.0, 1.0);
+  final m = mastery.clamp(0.0, 1.0);
   return m < 0.5
       ? Color.lerp(colors.masteryLow, colors.masteryMid, m / 0.5)!
       : Color.lerp(colors.masteryMid, colors.masteryHigh, (m - 0.5) / 0.5)!;
+}
+
+/// Mastery of a whole document: its top-level topics weighted by facts.
+({double mastery, bool started}) documentMastery(List<TopicMastery> topics) {
+  final roots = topics.where((t) => t.depth == 0 && t.facts > 0);
+  final facts = roots.fold(0, (n, t) => n + t.facts);
+  return (
+    mastery: facts == 0
+        ? 0
+        : roots.fold(0.0, (n, t) => n + t.recallSum) / facts,
+    started: roots.any((t) => t.started),
+  );
 }
 
 /// The mastery map of a document: a topic list or a treemap.
@@ -41,7 +61,16 @@ class MasteryView extends ConsumerStatefulWidget {
 }
 
 class _MasteryViewState extends ConsumerState<MasteryView> {
+  static const _mapKey = 'mastery_map';
   bool _map = false;
+
+  @override
+  void initState() {
+    super.initState();
+    ref.read(databaseProvider).getSetting(_mapKey).then((value) {
+      if (mounted && value == 'true') setState(() => _map = true);
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -107,7 +136,10 @@ class _MasteryViewState extends ConsumerState<MasteryView> {
                     ],
                     selected: {_map},
                     showSelectedIcon: false,
-                    onSelectionChanged: (s) => setState(() => _map = s.single),
+                    onSelectionChanged: (s) {
+                      setState(() => _map = s.single);
+                      ref.read(databaseProvider).setSetting(_mapKey, '$_map');
+                    },
                   ),
                 ],
               ),

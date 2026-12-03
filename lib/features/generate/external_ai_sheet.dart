@@ -6,6 +6,7 @@ import '../../app/theme.dart';
 import '../../app/ui.dart';
 import '../../core/generate/chunk_generator.dart';
 import '../../core/generate/external_ai.dart';
+import '../study/study_controllers.dart' show studyOverviewProvider;
 import 'generate_controllers.dart';
 
 /// Opens the sheet that exports a prompt for ChatGPT, Claude or another chat
@@ -112,6 +113,11 @@ class _ExternalAiSheetState extends ConsumerState<_ExternalAiSheet> {
       if (!mounted) return;
       setState(() => _summary = summary);
       if (summary.problem == null) {
+        // An import bypasses the runner whose states refresh these.
+        ref
+          ..invalidate(studyOverviewProvider)
+          ..invalidate(sectionCountsProvider)
+          ..invalidate(sectionFactsProvider);
         _answer.clear();
         _load();
       }

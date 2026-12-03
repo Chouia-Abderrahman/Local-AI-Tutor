@@ -19,9 +19,10 @@ import 'widgets/grade_buttons.dart';
 /// A study session: one card at a time. Multiple-choice questions lead; the
 /// card turns over on an answer and shows the source.
 class SessionScreen extends ConsumerStatefulWidget {
-  const SessionScreen({super.key, this.documentId, this.sectionId});
+  const SessionScreen({super.key, this.documentIds, this.sectionId});
 
-  final int? documentId;
+  /// Limits the session to these documents; their questions are mixed.
+  final List<int>? documentIds;
 
   /// Limits the session to one topic and its subtopics.
   final int? sectionId;
@@ -39,7 +40,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
     Future.microtask(
       () => ref
           .read(sessionControllerProvider.notifier)
-          .start(documentId: widget.documentId, sectionId: widget.sectionId),
+          .start(documentIds: widget.documentIds, sectionId: widget.sectionId),
     );
   }
 
@@ -100,7 +101,7 @@ class _SessionScreenState extends ConsumerState<SessionScreen> {
           SessionPhase.finished => _Finished(
             state: state,
             onMore: () => controller.start(
-              documentId: widget.documentId,
+              documentIds: widget.documentIds,
               sectionId: widget.sectionId,
             ),
           ),

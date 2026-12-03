@@ -107,10 +107,10 @@ class SessionController extends Notifier<SessionState> {
 
   StudyRepository get _repo => ref.read(studyRepositoryProvider);
 
-  Future<void> start({int? documentId, int? sectionId}) async {
+  Future<void> start({List<int>? documentIds, int? sectionId}) async {
     state = const SessionState();
     final queue = await _repo.buildSession(
-      documentId: documentId,
+      documentIds: documentIds,
       sectionId: sectionId,
     );
     if (!ref.mounted) return;

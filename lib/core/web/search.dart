@@ -128,6 +128,47 @@ String searchQueryFor(String claim) {
   return words.take(8).join(' ');
 }
 
+/// Queries to try in turn, widest first. Wikipedia's search needs every word
+/// to match, so the long query often finds nothing; shorter ones find the
+/// article, and [rankPassages] then looks for the claim inside it.
+List<String> queryLadder(String claim, {List<String> topics = const []}) {
+  final words = searchQueryFor(claim).split(' ').where((w) => w.isNotEmpty);
+  return {
+    for (final t in topics)
+      if (t.trim().isNotEmpty) t.trim(),
+    for (final n in const [4, 2])
+      if (words.length >= n) words.take(n).join(' '),
+    if (words.isNotEmpty) words.take(1).join(' '),
+  }.toList();
+}
+
+/// Tries [queries] until one finds something. Every query sent is logged,
+/// including the ones that failed. Returns the hits and the query that found
+/// them.
+Future<(List<SearchHit>, String)> searchFirst(
+  AppDatabase db,
+  SearchProvider provider,
+  List<String> queries, {
+  String? language,
+}) async {
+  for (final query in queries) {
+    var hits = const <SearchHit>[];
+    try {
+      hits = await provider.search(query, language: language);
+    } on Object {
+      // Try the next query.
+    }
+    await logWebQuery(
+      db,
+      query: query,
+      provider: provider.name,
+      urls: [for (final h in hits) h.url],
+    );
+    if (hits.isNotEmpty) return (hits, query);
+  }
+  return (const <SearchHit>[], queries.isEmpty ? '' : queries.last);
+}
+
 /// A passage of a web page and how well it matches the claim.
 class WebPassage {
   const WebPassage({

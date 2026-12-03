@@ -406,6 +406,9 @@ Future<ImportSummary> importExternalAnswer({
   final profile = GenerationProfile.imported();
   var passagesDone = 0, factCount = 0, questionCount = 0;
   var rejected = 0, skipped = 0;
+  // Why passages were left alone, for the message when nothing was added.
+  final unknownIds = <int>[];
+  var otherDocument = 0, alreadyDone = 0, unusable = 0;
 
   for (final entry in entries) {
     final id = (entry['id'] as num?)?.toInt();
@@ -415,6 +418,7 @@ Future<ImportSummary> importExternalAnswer({
           : await _importMore(repo, documentId, id, entry['more'] as List);
       if (added == null) {
         skipped++;
+        unusable++;
       } else {
         passagesDone++;
         questionCount += added.kept;
@@ -428,13 +432,18 @@ Future<ImportSummary> importExternalAnswer({
     ];
     if (id == null || rawFacts.isEmpty) {
       skipped++;
+      unusable++;
       continue;
     }
     final chunk = await repo.chunkOrNull(id);
-    if (chunk == null ||
-        chunk.documentId != documentId ||
-        await repo.hasFacts(id)) {
+    if (chunk == null || chunk.documentId != documentId) {
       skipped++;
+      chunk == null ? unknownIds.add(id) : otherDocument++;
+      continue;
+    }
+    if (await repo.hasFacts(id)) {
+      skipped++;
+      alreadyDone++;
       continue;
     }
     final (passage, _) = await repo.passage(id);
@@ -511,9 +520,18 @@ Future<ImportSummary> importExternalAnswer({
     rejected: rejected,
     skipped: skipped,
     problem: passagesDone == 0
-        ? 'Nothing was added: the passages are unknown, from another '
-              'document, or already have questions (for those, export '
-              '"More questions").'
+        ? [
+            'Nothing was added.',
+            if (unknownIds.isNotEmpty)
+              'Passage ids ${unknownIds.take(5).join(', ')} do not exist in '
+                  'this app (the chat must keep the ids of the prompt).',
+            if (otherDocument > 0) '$otherDocument from another document.',
+            if (alreadyDone > 0)
+              '$alreadyDone already have questions (for those, export '
+                  '"More questions").',
+            if (unusable > 0)
+              '$unusable had no id, no facts, or nothing to add to.',
+          ].join(' ')
         : null,
   );
 }

@@ -181,12 +181,12 @@ class StudyRepository {
   /// due, new or unseen, the session offers known facts ahead of schedule,
   /// soonest due first, so there is always more to study.
   Future<List<StudyItem>> buildSession({
-    int? documentId,
+    List<int>? documentIds,
     int? sectionId,
     int? newPerDay,
     int maxItems = 40,
   }) async {
-    final scope = await _scopedFacts(documentId, sectionId);
+    final scope = await _scopedFacts(documentIds, sectionId);
     if (scope.isEmpty) return const [];
     final ids = scope.keys.toList();
 
@@ -571,7 +571,10 @@ class StudyRepository {
   }
 
   Future<StudyOverview> overview({int? documentId}) async {
-    final scope = await _scopedFacts(documentId, null);
+    final scope = await _scopedFacts(
+      documentId == null ? null : [documentId],
+      null,
+    );
     final ids = scope.keys.toList();
     if (ids.isEmpty) {
       return const StudyOverview(due: 0, newAvailable: 0, reviewedToday: 0);
@@ -604,18 +607,22 @@ class StudyRepository {
 
   /// Active facts with at least one active question, by id. A section
   /// includes its subsections.
-  Future<Map<int, Fact>> _scopedFacts(int? documentId, int? sectionId) async {
+  Future<Map<int, Fact>> _scopedFacts(
+    List<int>? documentIds,
+    int? sectionId,
+  ) async {
     final rows = await db
         .customSelect(
           '${sectionId == null ? '' : 'WITH RECURSIVE scope(id) AS (SELECT ? UNION ALL SELECT s.id FROM sections s JOIN scope ON s.parent_id = scope.id) '}'
           'SELECT DISTINCT f.id FROM facts f '
           'JOIN questions q ON q.fact_id = f.id AND q.status = \'active\' '
           "WHERE f.status = 'active' "
-          '${documentId == null ? '' : 'AND f.document_id = ? '}'
+          '${documentIds == null ? '' : 'AND f.document_id IN (${List.filled(documentIds.length, '?').join(',')}) '}'
           '${sectionId == null ? '' : 'AND f.section_id IN (SELECT id FROM scope) '}',
           variables: [
             if (sectionId != null) Variable.withInt(sectionId),
-            if (documentId != null) Variable.withInt(documentId),
+            if (documentIds != null)
+              for (final id in documentIds) Variable.withInt(id),
           ],
           readsFrom: {db.facts, db.questions, db.sections},
         )

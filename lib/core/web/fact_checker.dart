@@ -134,17 +134,19 @@ class FactChecker {
     int? factId,
     int? questionId,
   }) async {
-    final query = searchQueryFor(claim);
+    final topics = await _topics(claim, language);
+    final queries = queryLadder(claim, topics: topics);
+    var query = queries.isEmpty ? '' : queries.first;
     final passages = <WebPassage>[];
     final sources = <String>[];
     for (final provider in providers) {
-      List<SearchHit> hits;
-      try {
-        hits = await provider.search(query, language: language);
-      } on Object {
-        continue;
-      }
-      final read = <String>[];
+      final (hits, used) = await searchFirst(
+        db,
+        provider,
+        queries,
+        language: language,
+      );
+      if (hits.isNotEmpty) query = used;
       for (final hit in hits.take(3)) {
         var text = hit.text;
         if (text == null) {
@@ -154,13 +156,11 @@ class FactChecker {
             continue;
           }
         }
-        read.add(hit.url);
+        sources.add(hit.url);
         passages.addAll(
           rankPassages(claim, text, title: hit.title, url: hit.url),
         );
       }
-      sources.addAll(read);
-      await logWebQuery(db, query: query, provider: provider.name, urls: read);
       if (passages.length >= 3) break;
     }
 
@@ -223,5 +223,47 @@ class FactChecker {
       query: query,
       sources: sources,
     );
+  }
+
+  /// What the claim is about, in two to four words, as the model sees it.
+  /// Search finds articles by topic; the claim's details are matched inside
+  /// the article afterwards. Empty when the model can't say.
+  Future<List<String>> _topics(String claim, String? language) async {
+    try {
+      final json = await model.json(
+        stage: 'query',
+        messages: [
+          LlmMessage.system(
+            'You write web search queries. Reply in ${languageName(language)}.',
+          ),
+          LlmMessage.user(
+            'Claim: "$claim"\n\nGive up to 3 short search queries (2 to 4 '
+            'words each) for the encyclopedia article this claim is about: '
+            'the subject only, no details, no numbers, no full sentences. '
+            'Most likely article first.',
+          ),
+        ],
+        schema: {
+          'type': 'object',
+          'properties': {
+            'queries': {
+              'type': 'array',
+              'maxItems': 3,
+              'items': {'type': 'string'},
+            },
+          },
+          'required': ['queries'],
+          'additionalProperties': false,
+        },
+        maxTokens: 60,
+        temperature: 0,
+      );
+      return [
+        for (final q in (json['queries'] as List? ?? const []))
+          if ('$q'.trim().split(RegExp(r'\s+')).length <= 6) '$q'.trim(),
+      ];
+    } on Object {
+      return const [];
+    }
   }
 }

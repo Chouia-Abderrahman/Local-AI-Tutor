@@ -54,14 +54,22 @@ final routerProvider = Provider<GoRouter>((ref) {
                 routes: [
                   GoRoute(
                     path: 'session',
-                    builder: (context, state) => SessionScreen(
-                      documentId: int.tryParse(
-                        state.uri.queryParameters['doc'] ?? '',
-                      ),
-                      sectionId: int.tryParse(
-                        state.uri.queryParameters['section'] ?? '',
-                      ),
-                    ),
+                    builder: (context, state) {
+                      // "doc=3" or "doc=3,5" to mix several documents.
+                      final ids = [
+                        for (final part
+                            in (state.uri.queryParameters['doc'] ?? '').split(
+                              ',',
+                            ))
+                          ?int.tryParse(part),
+                      ];
+                      return SessionScreen(
+                        documentIds: ids.isEmpty ? null : ids,
+                        sectionId: int.tryParse(
+                          state.uri.queryParameters['section'] ?? '',
+                        ),
+                      );
+                    },
                   ),
                 ],
               ),

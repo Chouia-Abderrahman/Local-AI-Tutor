@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../../app/ui.dart';
 import '../../core/db/database.dart';
+import '../../core/study/mastery.dart';
 import '../library/library_controllers.dart';
+import '../mastery/mastery_view.dart';
 import 'study_controllers.dart';
 
 String _greeting(DateTime now) {
@@ -17,121 +20,187 @@ String _greeting(DateTime now) {
 }
 
 /// What is due today, overall and per document.
-class StudyScreen extends ConsumerWidget {
+class StudyScreen extends ConsumerStatefulWidget {
   const StudyScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<StudyScreen> createState() => _StudyScreenState();
+}
+
+class _StudyScreenState extends ConsumerState<StudyScreen> {
+  /// Documents picked by long press, to study together.
+  final _picked = <int>{};
+
+  void _toggle(int id) => setState(() {
+    if (!_picked.remove(id)) _picked.add(id);
+  });
+
+  @override
+  Widget build(BuildContext context) {
     final overview = ref.watch(studyOverviewProvider(null));
     final documents = (ref.watch(documentsProvider).value ?? const [])
         .where((d) => d.status == 'ready')
         .toList();
     final colors = context.colors;
-    return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: RefreshIndicator(
-          onRefresh: () async => ref.invalidate(studyOverviewProvider),
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(
-              Tokens.gutter,
-              14,
-              Tokens.gutter,
-              32,
-            ),
-            children: [
-              Text(_greeting(DateTime.now()), style: context.text.displaySmall),
-              const SizedBox(height: 4),
-              Text(switch (overview) {
-                AsyncData(:final value) when value.waiting > 0 =>
-                  '${plural(value.waiting, 'card')} '
-                      'waiting for you',
-                AsyncData() => 'Nothing waiting right now',
-                _ => ' ',
-              }, style: context.text.bodyMedium),
-              const SizedBox(height: 20),
-              switch (overview) {
-                AsyncData(:final value) => Panel(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+    final picking = _picked.isNotEmpty;
+    return PopScope(
+      canPop: !picking,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) setState(_picked.clear);
+      },
+      child: Scaffold(
+        floatingActionButton: picking
+            ? FloatingActionButton.extended(
+                onPressed: () =>
+                    context.go('/study/session?doc=${_picked.join(',')}'),
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: Text(
+                  _picked.length == 1
+                      ? 'Study this document'
+                      : 'Mix ${_picked.length} documents',
+                ),
+              )
+            : null,
+        floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
+        body: SafeArea(
+          bottom: false,
+          child: RefreshIndicator(
+            onRefresh: () async => ref.invalidate(studyOverviewProvider),
+            child: ListView(
+              padding: EdgeInsets.fromLTRB(
+                Tokens.gutter,
+                14,
+                Tokens.gutter,
+                picking ? 96 : 32,
+              ),
+              children: [
+                if (picking)
+                  Row(
                     children: [
-                      Row(
-                        children: [
-                          _Ring(
-                            done: value.reviewedToday,
-                            waiting: value.waiting,
+                      Expanded(
+                        child: Text(
+                          '${_picked.length} selected',
+                          style: context.text.displaySmall,
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => setState(_picked.clear),
+                        child: const Text('Cancel'),
+                      ),
+                    ],
+                  )
+                else
+                  Text(
+                    _greeting(DateTime.now()),
+                    style: context.text.displaySmall,
+                  ),
+                const SizedBox(height: 4),
+                if (picking)
+                  Text(
+                    'Tap documents to add or remove them. Their questions are '
+                    'mixed in one session.',
+                    style: context.text.bodyMedium,
+                  )
+                else
+                  Text(switch (overview) {
+                    AsyncData(:final value) when value.waiting > 0 =>
+                      '${plural(value.waiting, 'card')} '
+                          'waiting for you',
+                    AsyncData() => 'Nothing waiting right now',
+                    _ => ' ',
+                  }, style: context.text.bodyMedium),
+                const SizedBox(height: 20),
+                switch (overview) {
+                  AsyncData(:final value) => Panel(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Row(
+                          children: [
+                            _Ring(
+                              done: value.reviewedToday,
+                              waiting: value.waiting,
+                            ),
+                            const SizedBox(width: 20),
+                            Expanded(
+                              child: StatRow(
+                                stats: [
+                                  Stat(
+                                    value: '${value.due}',
+                                    label: 'Due',
+                                    highlight: value.due > 0,
+                                  ),
+                                  Stat(
+                                    value: '${value.newAvailable}',
+                                    label: 'New',
+                                  ),
+                                  Stat(
+                                    value: '${value.unseen}',
+                                    label: 'Unseen',
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 18),
+                        FilledButton.icon(
+                          onPressed: !value.canStudy
+                              ? null
+                              : () => context.go('/study/session'),
+                          icon: const Icon(Icons.play_arrow_rounded, size: 22),
+                          label: Text(
+                            value.waiting == 0
+                                ? 'Keep studying'
+                                : 'Study everything',
                           ),
-                          const SizedBox(width: 20),
-                          Expanded(
-                            child: StatRow(
-                              stats: [
-                                Stat(
-                                  value: '${value.due}',
-                                  label: 'Due',
-                                  highlight: value.due > 0,
-                                ),
-                                Stat(
-                                  value: '${value.newAvailable}',
-                                  label: 'New',
-                                ),
-                                Stat(value: '${value.unseen}', label: 'Unseen'),
-                              ],
+                        ),
+                        if (value.waiting == 0)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 12),
+                            child: Text(
+                              !value.canStudy
+                                  ? 'Generate questions for a document in the '
+                                        'Library first.'
+                                  : 'All caught up by the schedule. You can '
+                                        'keep going: cards not due yet are '
+                                        'offered as extra practice.',
+                              style: context.text.bodySmall,
                             ),
                           ),
-                        ],
-                      ),
-                      const SizedBox(height: 18),
-                      FilledButton.icon(
-                        onPressed: !value.canStudy
-                            ? null
-                            : () => context.go('/study/session'),
-                        icon: const Icon(Icons.play_arrow_rounded, size: 22),
-                        label: Text(
-                          value.waiting == 0
-                              ? 'Keep studying'
-                              : 'Study everything',
-                        ),
-                      ),
-                      if (value.waiting == 0)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 12),
-                          child: Text(
-                            !value.canStudy
-                                ? 'Generate questions for a document in the '
-                                      'Library first.'
-                                : 'All caught up by the schedule. You can '
-                                      'keep going: cards not due yet are '
-                                      'offered as extra practice.',
-                            style: context.text.bodySmall,
-                          ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                AsyncError(:final error) => Text('$error'),
-                _ => const Padding(
-                  padding: EdgeInsets.all(24),
-                  child: Center(child: CircularProgressIndicator()),
-                ),
-              },
-              if (documents.isNotEmpty) ...[
-                const SectionLabel('By document'),
-                for (final doc in documents) ...[
-                  _DocumentStudyTile(doc: doc),
-                  const SizedBox(height: 12),
+                  AsyncError(:final error) => Text('$error'),
+                  _ => const Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                },
+                if (documents.isNotEmpty) ...[
+                  const SectionLabel('By document'),
+                  for (final doc in documents) ...[
+                    _DocumentStudyTile(
+                      doc: doc,
+                      selected: _picked.contains(doc.id),
+                      picking: picking,
+                      onToggle: () => _toggle(doc.id),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
                 ],
+                SizedBox(height: documents.isEmpty ? 0 : 4),
+                Text(
+                  'Questions lean on multiple choice; a card turns over when '
+                  'you answer, and shows where in the text it comes from. '
+                  'Unseen are questions of cards you know that haven\'t been '
+                  'asked yet.',
+                  textAlign: TextAlign.center,
+                  style: context.text.bodySmall?.copyWith(color: colors.faint),
+                ),
               ],
-              SizedBox(height: documents.isEmpty ? 0 : 4),
-              Text(
-                'Questions lean on multiple choice; a card turns over when '
-                'you answer, and shows where in the text it comes from. '
-                'Unseen are questions of cards you know that haven\'t been '
-                'asked yet.',
-                textAlign: TextAlign.center,
-                style: context.text.bodySmall?.copyWith(color: colors.faint),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -182,30 +251,55 @@ class _Ring extends StatelessWidget {
 }
 
 class _DocumentStudyTile extends ConsumerWidget {
-  const _DocumentStudyTile({required this.doc});
+  const _DocumentStudyTile({
+    required this.doc,
+    required this.selected,
+    required this.picking,
+    required this.onToggle,
+  });
 
   final StudyDocument doc;
+  final bool selected;
+
+  /// Some document is picked: a tap adds or removes this one.
+  final bool picking;
+  final VoidCallback onToggle;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final overview = ref.watch(studyOverviewProvider(doc.id)).value;
     final available = overview?.waiting ?? 0;
     final canStudy = overview?.canStudy ?? false;
+    final mastery = ref.watch(masteryProvider(doc.id)).value;
     final colors = context.colors;
     return Panel(
+      borderColor: selected ? colors.accent : null,
       onTap: !canStudy
           ? null
+          : picking
+          ? onToggle
           : () => context.go('/study/session?doc=${doc.id}'),
+      onLongPress: !canStudy
+          ? null
+          : () {
+              HapticFeedback.selectionClick();
+              onToggle();
+            },
       child: Row(
         children: [
-          Container(
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
             width: 44,
             height: 44,
             decoration: BoxDecoration(
-              color: colors.accentSoft,
+              color: selected ? colors.accent : colors.accentSoft,
               borderRadius: BorderRadius.circular(14),
             ),
-            child: Icon(Icons.style_outlined, color: colors.accent, size: 22),
+            child: Icon(
+              selected ? Icons.check_rounded : Icons.style_outlined,
+              color: selected ? context.scheme.onPrimary : colors.accent,
+              size: 22,
+            ),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -245,15 +339,53 @@ class _DocumentStudyTile extends ConsumerWidget {
                         Pill(label: 'Caught up · study ahead', dense: true),
                     ],
                   ),
+                if (mastery != null) _MasteryBar(topics: mastery),
               ],
             ),
           ),
-          if (canStudy)
+          if (canStudy && !picking)
             Icon(
               Icons.play_circle_fill_rounded,
               color: colors.accent,
               size: 34,
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// How much of a document is learned, in the colors of the Mastery tab.
+class _MasteryBar extends StatelessWidget {
+  const _MasteryBar({required this.topics});
+
+  final List<TopicMastery> topics;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = documentMastery(topics);
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: ThinBar(
+              value: m.mastery,
+              height: 6,
+              color: masteryShade(
+                context,
+                started: m.started,
+                mastery: m.mastery,
+              ),
+            ),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            m.started ? '${(m.mastery * 100).round()}% mastery' : 'Not started',
+            style: context.text.labelSmall?.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
         ],
       ),
     );

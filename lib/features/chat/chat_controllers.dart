@@ -297,28 +297,28 @@ class ChatController extends Notifier<ChatState> {
   ) async {
     final db = ref.read(databaseProvider);
     final web = ref.read(webClientProvider);
-    final query = searchQueryFor(question);
+    final queries = queryLadder(question);
     final document = await (db.select(
       db.documents,
     )..where((d) => d.id.equals(documentId))).getSingle();
     final passages = <WebPassage>[];
     for (final provider in await ref.read(searchProvidersProvider.future)) {
-      final read = <String>[];
-      try {
-        for (final hit in (await provider.search(
-          query,
-          language: document.language,
-        )).take(3)) {
+      final (hits, _) = await searchFirst(
+        db,
+        provider,
+        queries,
+        language: document.language,
+      );
+      for (final hit in hits.take(3)) {
+        try {
           final text = hit.text ?? (await web.fetchPage(hit.url)).text;
-          read.add(hit.url);
           passages.addAll(
             rankPassages(question, text, title: hit.title, url: hit.url),
           );
+        } on Object {
+          // Skip a page that can't be read.
         }
-      } on Object {
-        // Try the next provider.
       }
-      await logWebQuery(db, query: query, provider: provider.name, urls: read);
       if (passages.length >= 2) break;
     }
     passages.sort((a, b) => b.score.compareTo(a.score));
