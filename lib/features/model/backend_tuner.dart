@@ -73,11 +73,11 @@ class BackendTuner extends Notifier<TunerState> {
     final results = <BackendResult>[];
     try {
       await ref.read(modelUseProvider).exclusive(
-        'Comparing CPU, OpenCL and Vulkan',
+        _comparing(),
         detail: modelDisplayName(path),
         () async {
           final engine = ref.read(llmEngineProvider);
-          final backends = LlmBackend.values;
+          final backends = LlmBackend.available;
           for (final (i, backend) in backends.indexed) {
             if (_stop) {
               results.add(
@@ -117,6 +117,13 @@ class BackendTuner extends Notifier<TunerState> {
     }
   }
 
+  /// "Comparing CPU, OpenCL and Vulkan" (CPU and Metal on an iPhone).
+  String _comparing() {
+    final names = [for (final b in LlmBackend.available) b.short];
+    return 'Comparing ${names.take(names.length - 1).join(', ')} '
+        'and ${names.last}';
+  }
+
   Future<BackendResult> _testOne(
     LlmEngine engine,
     ActiveModel models,
@@ -127,8 +134,7 @@ class BackendTuner extends Notifier<TunerState> {
       final actual = await models.loadOn(path, backend);
       // Asked for a GPU and got the CPU: the driver is missing or refused
       // the model, and the speed would just be the CPU's again.
-      if (backend != LlmBackend.cpu &&
-          !actual.toLowerCase().contains(backend.name)) {
+      if (backend != LlmBackend.cpu && !backend.isReportedBy(actual)) {
         return BackendResult(
           backend: backend,
           status: BackendStatus.unavailable,
@@ -217,7 +223,7 @@ class BackendTuner extends Notifier<TunerState> {
           crashed,
           'The app stopped while testing this. Not used.',
         ),
-        for (final b in LlmBackend.values)
+        for (final b in LlmBackend.available)
           if (b != crashed && !done.any((r) => r.backend == b))
             BackendResult(
               backend: b,

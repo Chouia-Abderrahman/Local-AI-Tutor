@@ -1,0 +1,5 @@
+#include "Generated.xcconfig"
+
+// Google ML Kit (text recognition for scanned pages) links as static
+// Objective-C code that needs these two flags to be found at run time.
+OTHER_LDFLAGS = $(inherited) -ObjC -all_load

@@ -11,6 +11,7 @@ import '../../core/llm/model_catalog.dart';
 import '../generate/generate_controllers.dart';
 import '../model/model_controllers.dart';
 import 'background_tasks.dart';
+import 'ios_background.dart';
 import 'progress_notification.dart';
 
 @pragma('vm:entry-point')
@@ -135,8 +136,11 @@ final backgroundActivityProvider = Provider<BackgroundActivity?>((ref) {
 /// work: an Android foreground service with a notification, a partial wake
 /// lock and a Wi-Fi lock (so downloads keep their speed with the screen
 /// off). Without it Android stops the work soon after the user leaves the
-/// app.
+/// app. On iPhone it hands the work to [ios], a continued-processing task.
 class KeepAlive {
+  KeepAlive({this.ios});
+
+  final IosBackground? ios;
   bool _running = false;
   bool _initialized = false;
   BackgroundActivity? _shown;
@@ -149,6 +153,15 @@ class KeepAlive {
   static const minInterval = Duration(seconds: 1);
 
   void update(BackgroundActivity? activity) {
+    final ios = this.ios;
+    if (ios != null) {
+      if (activity == null) {
+        ios.stop();
+      } else {
+        ios.show(activity.title, activity.text, percent: activity.percent);
+      }
+      return;
+    }
     if (!Platform.isAndroid) return;
     _wanted = activity;
     // Starting and stopping happen at once; text updates are throttled.
@@ -269,7 +282,7 @@ class KeepAlive {
 
 /// Watched by the home shell for the app's lifetime.
 final keepAliveProvider = Provider<KeepAlive>((ref) {
-  final keepAlive = KeepAlive();
+  final keepAlive = KeepAlive(ios: ref.watch(iosBackgroundProvider));
   ref.listen(
     backgroundActivityProvider,
     (_, next) => keepAlive.update(next),

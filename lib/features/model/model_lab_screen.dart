@@ -545,9 +545,9 @@ class _QuestionView extends StatelessWidget {
   }
 }
 
-/// Where models run: CPU, or the GPU through OpenCL or Vulkan. One button
-/// tests the default model on all three and switches to the fastest; the
-/// picker below it still lets the user choose another.
+/// Where models run: CPU, or the GPU (OpenCL or Vulkan on Android, Metal on
+/// iPhone). One button tests the default model on each and switches to the
+/// fastest; the picker below it still lets the user choose another.
 class _BackendPanel extends ConsumerStatefulWidget {
   const _BackendPanel();
 
@@ -616,7 +616,7 @@ class _BackendPanelState extends ConsumerState<_BackendPanel> {
           ],
           if (results.isNotEmpty) ...[
             const SizedBox(height: 14),
-            for (final backend in LlmBackend.values)
+            for (final backend in LlmBackend.available)
               _ResultRow(
                 backend: backend,
                 result: results.where((r) => r.backend == backend).firstOrNull,
@@ -646,15 +646,8 @@ class _BackendPanelState extends ConsumerState<_BackendPanel> {
           const SizedBox(height: 8),
           SegmentedButton<LlmBackend>(
             segments: [
-              for (final b in LlmBackend.values)
-                ButtonSegment(
-                  value: b,
-                  label: Text(switch (b) {
-                    LlmBackend.cpu => 'CPU',
-                    LlmBackend.opencl => 'OpenCL',
-                    LlmBackend.vulkan => 'Vulkan',
-                  }),
-                ),
+              for (final b in LlmBackend.available)
+                ButtonSegment(value: b, label: Text(b.short)),
             ],
             selected: {inUse},
             showSelectedIcon: false,

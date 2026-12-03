@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
 import '../background/keep_alive.dart';
+import '../generate/background_policy.dart';
 import '../generate/generate_controllers.dart';
 import '../generate/power_policy.dart';
 import '../model/backend_tuner.dart';
@@ -19,8 +20,11 @@ class HomeShell extends ConsumerWidget {
     // Resume generation an earlier run of the app left unfinished.
     ref.watch(generationBootstrapProvider);
     // Keep downloads, model loading, answers and generation going when the
-    // app goes to the background (Android).
+    // app goes to the background (Android, and iOS 26 and later).
     ref.watch(keepAliveProvider);
+    // Pause generation in the background where the system won't allow it
+    // (iPhone).
+    ref.watch(backgroundPolicyProvider);
     // Settle a backend speed test the app died in.
     ref.read(backendTunerProvider);
     // Pause generation on low battery when not plugged in (Android).

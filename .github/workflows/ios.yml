@@ -1,0 +1,69 @@
+name: iOS Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build-ios:
+    name: Build unsigned iOS app
+    # Xcode 26 or later: the background task that keeps work going after the
+    # user leaves the app uses the iOS 26 SDK.
+    runs-on: macos-26
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Without Swift 6.2 the iOS 26 background task is quietly left out of
+      # the build, so fail instead.
+      - name: Check the Xcode toolchain is new enough
+        run: |
+          v=$(xcrun swift --version | sed -n 's/.*Swift version \([0-9.]*\).*/\1/p')
+          echo "Swift $v"
+          [ "$(printf '6.2\n%s\n' "$v" | sort -V | head -1)" = "6.2" ]
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.44.9
+          channel: stable
+          cache: true
+
+      # Swift Package Manager stays on (Flutter's default): the ML Kit text
+      # recognition plugin and llamadart's iOS runtime are SwiftPM-only, so
+      # turning it off would drop them from the build.
+      - name: Fetch dependencies
+        run: flutter pub get
+
+      - name: Analyze
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Check the property lists
+        run: plutil -lint ios/Runner/Info.plist ios/Runner/Runner.entitlements
+
+      # The text-recognition model SwiftPM cannot ship inside ML Kit; the
+      # Xcode project copies it into the app from ios/mlkit_bundles.
+      - name: Download the ML Kit OCR model
+        run: bash ios/download_mlkit_bundles.sh
+
+      - name: Build iOS (no codesign)
+        run: flutter build ios --release --no-codesign
+
+      # Without the model the app builds but scanned pages cannot be read.
+      - name: Check the OCR model is in the app
+        run: test -d build/ios/iphoneos/Runner.app/LatinOCRResources.bundle
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa
+          zip -qr local-ai-tutor-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: local-ai-tutor-ios-unsigned
+          path: build/ipa/local-ai-tutor-unsigned.ipa
+          if-no-files-found: error

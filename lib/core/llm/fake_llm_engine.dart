@@ -141,6 +141,7 @@ class FakeLlmEngine implements LlmEngine {
       LlmBackend.cpu => 'CPU',
       LlmBackend.opencl => 'OpenCL',
       LlmBackend.vulkan => 'Vulkan',
+      LlmBackend.metal => 'Metal',
     };
   }
 

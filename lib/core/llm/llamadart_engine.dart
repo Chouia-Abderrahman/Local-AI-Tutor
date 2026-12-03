@@ -48,6 +48,7 @@ class LlamadartEngine implements LlmEngine {
               LlmBackend.cpu => GpuBackend.cpu,
               LlmBackend.opencl => GpuBackend.opencl,
               LlmBackend.vulkan => GpuBackend.vulkan,
+              LlmBackend.metal => GpuBackend.metal,
             },
             gpuLayers: options.backend == LlmBackend.cpu ? 0 : -1,
           ),

@@ -127,7 +127,7 @@ class ActiveModel extends Notifier<ActiveModelState> {
       final db = ref.read(databaseProvider);
       final name = await db.getSetting(backendKey);
       _backend =
-          LlmBackend.values.where((b) => b.name == name).firstOrNull ??
+          LlmBackend.available.where((b) => b.name == name).firstOrNull ??
           LlmBackend.cpu;
       if (await db.getSetting(loadingKey) != null) {
         // The last GPU load never finished: the app died or was killed in

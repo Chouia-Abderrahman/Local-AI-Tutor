@@ -35,6 +35,10 @@ dependencies:
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
   llamadart: ^0.20.3
+  # Links the llama.cpp runtime into iOS builds through Swift Package
+  # Manager (the hook would otherwise bundle bare dylibs); must stay on
+  # llamadart's MAJOR.MINOR. Unused on Android.
+  llamadart_llama_cpp_flutter: ^0.20.3
   flutter_riverpod: ^3.5.0
   go_router: ^18.1.4
   drift: ^2.35.4

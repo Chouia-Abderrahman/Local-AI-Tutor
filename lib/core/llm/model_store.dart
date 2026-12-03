@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:llamadart/llamadart.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -9,7 +11,10 @@ import 'model_catalog.dart';
 /// Where model files live on the device.
 ///
 /// Downloads go to the app's private support directory, which the OS does
-/// not clear under storage pressure (unlike the cache directory).
+/// not clear under storage pressure (unlike the cache directory). On iOS the
+/// directory is kept out of iCloud backups: a model is gigabytes the user can
+/// download again, and the App Store wants backups to hold only what the user
+/// made.
 ///
 /// `.gguf` files copied in by hand are listed too, from two places:
 /// - `<support>/sideload`, reachable on debug builds with
@@ -23,6 +28,7 @@ class ModelStore {
     final support = await getApplicationSupportDirectory();
     final directory = Directory(p.join(support.path, 'models'));
     await directory.create(recursive: true);
+    await _excludeFromBackup(directory);
     final external = Platform.isAndroid
         ? await getExternalStorageDirectory()
         : null;
@@ -33,6 +39,20 @@ class ModelStore {
       directory,
       [Directory(p.join(support.path, 'sideload')), ?external],
     );
+  }
+
+  static const _backup = MethodChannel('local_ai_tutor/backup');
+
+  /// Marks [directory], and so everything in it, as not to be backed up. The
+  /// mark is set again on every launch: replacing the directory clears it.
+  static Future<void> _excludeFromBackup(Directory directory) async {
+    if (!Platform.isIOS) return;
+    try {
+      await _backup.invokeMethod<bool>('exclude', directory.path);
+    } on Object catch (error) {
+      // The models still work; they just go into backups.
+      debugPrint('Could not keep the models out of backups: $error');
+    }
   }
 
   final ModelDownloadManager manager;

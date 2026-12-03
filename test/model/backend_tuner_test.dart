@@ -141,7 +141,7 @@ void main() {
       final bench = BackendBenchmark.tryParse(
         await db.getSetting(BackendTuner.resultKey('M-Q4_0.gguf')),
       )!;
-      expect(bench.results.map((r) => r.backend), LlmBackend.values);
+      expect(bench.results.map((r) => r.backend), LlmBackend.available);
       expect(bench.results.every((r) => r.ok), isTrue);
       expect(bench.fastest!.backend, LlmBackend.opencl);
       expect(

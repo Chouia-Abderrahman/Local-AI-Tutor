@@ -1,19 +1,26 @@
-"""Builds Local AI Tutor's Android icons and splash resources.
+"""Builds Local AI Tutor's Android and iOS icons and splash resources.
 
 Run from the project root: python3 tool/branding/make_icons.py
 
 The mark is an open book (two pages) with a spark above the spine, on a
 24-unit grid: the same geometry as AppMark in lib/app/ui.dart. Vector
 drawables cover Android 8+ (adaptive and themed icons, the splash screen and
-the notification icon); PNGs cover Android 7 and the store listing.
+the notification icon); PNGs cover Android 7 and the store listing. The iOS app icons are square,
+full-bleed and have no alpha channel (the App Store rejects transparency; iOS
+rounds the corners itself).
 Needs Pillow.
 """
+import json
 import os
 
 from PIL import Image, ImageDraw
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "..")
 RES = os.path.join(ROOT, "android", "app", "src", "main", "res")
+LAUNCH_POINTS = 120  # Size of the launch-screen mark, in points.
+IOS_ICONS = os.path.join(
+    ROOT, "ios", "Runner", "Assets.xcassets", "AppIcon.appiconset"
+)
 
 INK = "#15171C"
 PAPER = "#F1EFEA"
@@ -144,13 +151,16 @@ def splash():
 
 
 def raster(size, shape):
-    """The icon as a PNG: 'square' (low radius), 'circle' or 'full'."""
+    """The icon as a PNG: 'square' (low radius), 'circle', 'full' or 'mark'."""
     ss = 8
     big = size * ss
     img = Image.new("RGBA", (big, big), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
     if shape == "full":
         draw.rectangle([0, 0, big, big], fill=INK)
+        mark_width = 0.6
+    elif shape == "mark":
+        # No background: the iOS launch screen paints it.
         mark_width = 0.6
     elif shape == "circle":
         m = big * 0.02
@@ -187,8 +197,33 @@ def pngs():
     raster(512, "full").save(store)
 
 
+def ios_icons():
+    """Renders every image the AppIcon set's Contents.json lists."""
+    with open(os.path.join(IOS_ICONS, "Contents.json")) as f:
+        images = json.load(f)["images"]
+    for entry in images:
+        points = float(entry["size"].split("x")[0])
+        scale = int(entry["scale"].rstrip("x"))
+        pixels = round(points * scale)
+        # RGB, not RGBA: the 1024 px marketing icon must have no alpha.
+        icon = raster(pixels, "full").convert("RGB")
+        icon.save(os.path.join(IOS_ICONS, entry["filename"]))
+    return len(images)
+
+
+def ios_launch_image():
+    """The mark on the iOS launch screen, which is drawn over INK."""
+    folder = os.path.join(ROOT, "ios", "Runner", "Assets.xcassets", "LaunchImage.imageset")
+    for name, scale in [("LaunchImage.png", 1), ("LaunchImage@2x.png", 2), ("LaunchImage@3x.png", 3)]:
+        raster(LAUNCH_POINTS * scale, "mark").save(os.path.join(folder, name))
+
+
 if __name__ == "__main__":
     vectors()
     splash()
     pngs()
     print("icons written to", os.path.normpath(RES))
+    if os.path.isdir(IOS_ICONS):
+        count = ios_icons()
+        print(f"{count} iOS icons written to", os.path.normpath(IOS_ICONS))
+        ios_launch_image()

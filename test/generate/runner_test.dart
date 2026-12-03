@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show AppLifecycleState;
 
 import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pdf_study_assistant/core/db/database.dart';
+import 'package:pdf_study_assistant/core/generate/background_policy.dart';
 import 'package:pdf_study_assistant/core/generate/chunk_generator.dart';
 import 'package:pdf_study_assistant/core/generate/generation_repository.dart';
 import 'package:pdf_study_assistant/core/generate/json_model.dart';
@@ -796,6 +798,131 @@ void main() {
       );
       await r.idle();
       expect((await repo.summary(jobId!))!.job.status, 'done');
+    });
+  });
+
+  group('background', () {
+    late GenerationRunner r;
+    late BackgroundPolicy policy;
+    var canContinue = false;
+    var interrupted = 0;
+
+    setUp(() {
+      canContinue = false;
+      interrupted = 0;
+      r = runner(teacher);
+      policy = BackgroundPolicy(
+        runner: r,
+        canContinue: () => canContinue,
+        interrupt: () => interrupted++,
+      )..start();
+    });
+
+    tearDown(() => policy.dispose());
+
+    Future<int?> startWork() => r.start(
+      documentId: documentId,
+      profile: GenerationProfile.preset(Quality.quick),
+    );
+
+    test('leaving the app pauses; coming back resumes the same work', () async {
+      teacher.onCall = (_) {
+        teacher.onCall = null;
+        policy.lifecycleChanged(AppLifecycleState.hidden);
+      };
+      final jobId = await startWork();
+      await r.idle();
+      expect(r.state.paused, isTrue);
+      expect(r.state.message, BackgroundPolicy.reason);
+      expect(interrupted, 1);
+      expect(await repo.hasQueuedWork(), isTrue);
+
+      policy.lifecycleChanged(AppLifecycleState.resumed);
+      await r.idle();
+      expect(r.state.paused, isFalse);
+      expect((await repo.summary(jobId!))!.job.status, 'done');
+    });
+
+    test('work goes on when the system lets it', () async {
+      canContinue = true;
+      teacher.onCall = (_) {
+        teacher.onCall = null;
+        policy.lifecycleChanged(AppLifecycleState.paused);
+      };
+      final jobId = await startWork();
+      await r.idle();
+      expect(interrupted, 0);
+      expect((await repo.summary(jobId!))!.job.status, 'done');
+    });
+
+    test('a short interruption (Control Centre) changes nothing', () async {
+      teacher.onCall = (_) {
+        teacher.onCall = null;
+        policy.lifecycleChanged(AppLifecycleState.inactive);
+      };
+      final jobId = await startWork();
+      await r.idle();
+      expect(interrupted, 0);
+      expect((await repo.summary(jobId!))!.job.status, 'done');
+    });
+
+    test('the system ending the task pauses work that was going on', () async {
+      canContinue = true;
+      teacher.onCall = (_) {
+        teacher.onCall = null;
+        policy.lifecycleChanged(AppLifecycleState.hidden);
+        // The user cancels it from the Live Activity.
+        canContinue = false;
+        policy.check();
+      };
+      await startWork();
+      await r.idle();
+      expect(r.state.message, BackgroundPolicy.reason);
+      expect(interrupted, 1);
+    });
+
+    test(
+      'a call that dies as the app leaves costs the item no attempt',
+      () async {
+        // The GPU goes away mid-call, so the model throws something other than
+        // a cancellation.
+        teacher.onCall = (_) {
+          teacher.onCall = null;
+          policy.lifecycleChanged(AppLifecycleState.hidden);
+          teacher.failFacts = true;
+        };
+        final jobId = await startWork();
+        await r.idle();
+        expect(r.state.message, BackgroundPolicy.reason);
+        final items = await db.select(db.jobItems).get();
+        expect(items.every((i) => i.attempts == 0), isTrue);
+        expect(items.every((i) => i.status != 'failed'), isTrue);
+
+        teacher.failFacts = false;
+        policy.lifecycleChanged(AppLifecycleState.resumed);
+        await r.idle();
+        expect((await repo.summary(jobId!))!.job.status, 'done');
+        expect(
+          (await db.select(db.jobItems).get()).every((i) => i.attempts == 0),
+          isTrue,
+        );
+      },
+    );
+
+    test('a pause by hand stands when the app comes back', () async {
+      teacher.onCall = (_) {
+        teacher.onCall = null;
+        policy.lifecycleChanged(AppLifecycleState.hidden);
+      };
+      await startWork();
+      await r.idle();
+      expect(r.state.message, BackgroundPolicy.reason);
+
+      r.pause();
+      policy.lifecycleChanged(AppLifecycleState.resumed);
+      await r.idle();
+      expect(r.state.paused, isTrue);
+      expect(await repo.hasQueuedWork(), isTrue);
     });
   });
 }

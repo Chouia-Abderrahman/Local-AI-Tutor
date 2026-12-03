@@ -5,6 +5,8 @@
 /// `FakeLlmEngine` instead of a real model.
 library;
 
+import 'dart:io' show Platform;
+
 /// Who wrote a chat message.
 enum LlmRole { system, user, assistant }
 
@@ -45,13 +47,33 @@ class LlmParams {
 /// Model settings fixed at load time.
 /// Where llama.cpp runs a model. On Adreno phones Vulkan can be slower than
 /// the CPU; OpenCL is the backend Qualcomm tunes for Adreno (Q4_0 weights).
+/// iPhones have only the CPU and Metal.
 enum LlmBackend {
-  cpu('CPU'),
-  opencl('GPU (OpenCL)'),
-  vulkan('GPU (Vulkan)');
+  cpu('CPU', 'CPU'),
+  opencl('GPU (OpenCL)', 'OpenCL'),
+  vulkan('GPU (Vulkan)', 'Vulkan'),
+  metal('GPU (Metal)', 'Metal');
 
-  const LlmBackend(this.label);
+  const LlmBackend(this.label, this.short);
   final String label;
+
+  /// [label] without the processor: a button's text.
+  final String short;
+
+  /// The backends this device can offer, CPU first.
+  static List<LlmBackend> get available => Platform.isIOS || Platform.isMacOS
+      ? const [cpu, metal]
+      : const [cpu, opencl, vulkan];
+
+  /// Whether [reported], the name llama.cpp gives the backend it loaded a
+  /// model on, is this one. Metal devices are named `MTL0` or `Metal`.
+  bool isReportedBy(String reported) {
+    final name = reported.toLowerCase();
+    return switch (this) {
+      metal => name.contains('metal') || name.contains('mtl'),
+      _ => name.contains(this.name),
+    };
+  }
 }
 
 class LlmLoadOptions {

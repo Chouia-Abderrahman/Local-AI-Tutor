@@ -296,6 +296,13 @@ class GenerationRunner {
         debugPrint(
           'Generation failed for chunk ${item.chunkId}: $error\n$stack',
         );
+        if (_paused) {
+          // A call that dies while the runner is being paused (the app left
+          // the screen and the system took the GPU away, say) did not fail
+          // on its own account: try the item again later, without a strike.
+          await repo.setItemStatus(item.itemId, 'queued');
+          break;
+        }
         final last = item.attempts + 1 >= maxAttempts;
         await repo.setItemStatus(
           item.itemId,
