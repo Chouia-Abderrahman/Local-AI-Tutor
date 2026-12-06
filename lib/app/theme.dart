@@ -9,13 +9,13 @@ import 'package:flutter/services.dart';
 /// styling follows the Verso flashcard app.
 abstract final class Tokens {
   /// Buttons, inputs, option rows, panels.
-  static const radius = 16.0;
+  static const radius = 14.0;
 
   /// Tags, badges, small tiles.
-  static const radiusSmall = 8.0;
+  static const radiusSmall = 7.0;
 
   /// Sheets, dialogs and flashcards.
-  static const radiusLarge = 28.0;
+  static const radiusLarge = 24.0;
 
   /// Side padding of pages.
   static const gutter = 20.0;
@@ -438,7 +438,7 @@ abstract final class AppTheme {
     const buttonSize = Size(0, 50);
     OutlineInputBorder border(Color color, [double width = 1]) =>
         OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: color, width: width),
         );
 
@@ -474,7 +474,7 @@ abstract final class AppTheme {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(17),
           side: hairline,
         ),
       ),
@@ -520,7 +520,7 @@ abstract final class AppTheme {
         hoverElevation: 3,
         highlightElevation: 3,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(18)),
+          borderRadius: BorderRadius.all(Radius.circular(15)),
         ),
         extendedPadding: const EdgeInsets.symmetric(horizontal: 20),
         extendedTextStyle: text.labelLarge,
@@ -630,7 +630,7 @@ abstract final class AppTheme {
         backgroundColor: surface,
         surfaceTintColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.all(Radius.circular(24)),
+          borderRadius: BorderRadius.all(Radius.circular(20)),
         ),
         titleTextStyle: text.titleLarge,
         contentTextStyle: text.bodyMedium,
@@ -653,7 +653,7 @@ abstract final class AppTheme {
           color: scheme.onInverseSurface,
         ),
         actionTextColor: colors.accent,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         insetPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
         elevation: 2,
       ),

@@ -25,110 +25,77 @@ class SettingsScreen extends ConsumerWidget {
               model.fileName;
     final modelStatus = switch (model) {
       ActiveModelState(path: null) => 'Not set up',
-      _ => '$defaultName · ${plural(installed.length, 'model')} on this phone',
+      _ => '$defaultName, ${plural(installed.length, 'model')} on this phone',
     };
+    final chevron = Icon(
+      Icons.chevron_right,
+      size: 20,
+      color: context.colors.muted,
+    );
     return Scaffold(
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(Tokens.gutter, 0, Tokens.gutter, 32),
+        padding: const EdgeInsets.fromLTRB(Tokens.gutter, 8, Tokens.gutter, 32),
         children: [
-          const SectionLabel('Appearance'),
           const ThemePicker(),
-          const SectionLabel('AI'),
+          const SizedBox(height: 16),
           PanelList(
             children: [
               PanelRow(
-                leading: Icon(Icons.memory, color: context.colors.accent),
+                leading: const Icon(Icons.memory),
                 title: const Text('AI models'),
                 subtitle: Text(modelStatus),
-                trailing: Icon(
-                  Icons.chevron_right,
-                  size: 20,
-                  color: context.colors.muted,
-                ),
+                trailing: chevron,
                 onTap: () => context.go('/settings/model'),
               ),
-            ],
-          ),
-          const SectionLabel('Web'),
-          PanelList(
-            children: [
               PanelRow(
                 leading: const Icon(Icons.public),
                 title: const Text('Web access'),
                 subtitle: Text(
-                  web?.enabled ?? false
-                      ? 'On · each document asks before its first lookup'
-                      : 'Off unless you turn it on',
+                  web?.enabled ?? false ? 'On, asked once per document' : 'Off',
                 ),
-                trailing: Icon(
-                  Icons.chevron_right,
-                  size: 20,
-                  color: context.colors.muted,
-                ),
+                trailing: chevron,
                 onTap: () => context.go('/settings/web'),
               ),
-            ],
-          ),
-          const SectionLabel('Your data'),
-          PanelList(
-            children: [
               PanelRow(
                 leading: const Icon(Icons.backup_outlined),
                 title: const Text('Backup and restore'),
                 subtitle: Text(switch (backup) {
                   BackupState(interval: BackupInterval.off) =>
-                    'Export, restore, automatic backups off',
+                    'Automatic backups off',
                   BackupState(:final interval) =>
-                    'Automatic backups ${interval.label.toLowerCase()}',
+                    'Backed up ${interval.label.toLowerCase()}',
                 }),
-                trailing: Icon(
-                  Icons.chevron_right,
-                  size: 20,
-                  color: context.colors.muted,
-                ),
+                trailing: chevron,
                 onTap: () => context.go('/settings/backup'),
               ),
             ],
           ),
-          const SectionLabel('About'),
-          Panel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Wordmark(),
-                const SizedBox(height: 4),
-                Text(
-                  'Version ${StudyApp.version}',
-                  style: context.text.bodySmall,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  'Turns your documents into verified study cards, answers '
-                  'questions about them and tracks what you know, with an AI '
-                  'model that runs on this phone. Your documents never leave '
-                  'it; the network is used only to download models and, if '
-                  'you allow it, for web lookups.',
-                  style: context.text.bodyMedium,
-                ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: TextButton(
-                    style: TextButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      foregroundColor: context.scheme.secondary,
+          const SizedBox(height: 16),
+          PanelList(
+            children: [
+              PanelRow(
+                leading: const Icon(Icons.info_outline),
+                title: const Text('About ${StudyApp.name}'),
+                subtitle: const Text('Version ${StudyApp.version}'),
+                trailing: chevron,
+                onTap: () => showAboutDialog(
+                  context: context,
+                  applicationName: StudyApp.name,
+                  applicationVersion: StudyApp.version,
+                  applicationIcon: const AppMark(size: 44, badge: true),
+                  children: const [
+                    Text(
+                      'Turns your documents into verified study cards, '
+                      'answers questions about them and tracks what you know, '
+                      'with an AI model that runs on this phone. Your '
+                      'documents never leave it; the network is used only to '
+                      'download models and, if you allow it, for web lookups.',
                     ),
-                    onPressed: () => showLicensePage(
-                      context: context,
-                      applicationName: StudyApp.name,
-                      applicationVersion: StudyApp.version,
-                    ),
-                    child: const Text('Open-source licenses'),
-                  ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),
@@ -171,16 +138,9 @@ class ThemePicker extends ConsumerWidget {
             onSelectionChanged: (s) =>
                 ref.read(themeModeProvider.notifier).set(s.single),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           Text('Accent', style: context.text.titleSmall),
-          const SizedBox(height: 2),
-          Text(
-            accent == AccentColor.amber
-                ? '${accent.label}, like the app icon'
-                : accent.label,
-            style: context.text.bodySmall,
-          ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           Row(
             children: [
               for (final option in AccentColor.values) ...[
@@ -229,7 +189,7 @@ class _AccentSwatch extends StatelessWidget {
           height: 44,
           decoration: BoxDecoration(
             color: color.withValues(alpha: selected ? 0.22 : 0.10),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(10),
             border: Border.all(
               color: selected ? color : Colors.transparent,
               width: 1.6,

@@ -141,7 +141,7 @@ class _ConversationTile extends ConsumerWidget {
             height: 44,
             decoration: BoxDecoration(
               color: colors.accentSoft,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
               Icons.chat_bubble_outline,

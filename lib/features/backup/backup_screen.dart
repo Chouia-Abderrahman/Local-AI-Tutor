@@ -11,9 +11,11 @@ import 'backup_controllers.dart';
 
 /// The backups folder as the user finds it in a file manager.
 String friendlyFolder(String path) {
-  final download = path.indexOf('/Download/');
-  if (download >= 0) return path.substring(download + 1);
-  if (Platform.isIOS) return 'Files, On My iPhone, Local AI Tutor, Backups';
+  const shared = '/storage/emulated/0/';
+  if (path.startsWith(shared)) return path.substring(shared.length);
+  if (Platform.isIOS && path.contains('/Documents/Backups')) {
+    return 'Files, On My iPhone, Local AI Tutor, Backups';
+  }
   return path;
 }
 
@@ -162,6 +164,33 @@ class BackupScreen extends ConsumerWidget {
                 if (state.folder != null) ...[
                   const SizedBox(height: 12),
                   _Fact(label: 'Folder', value: friendlyFolder(state.folder!)),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 80),
+                    child: Wrap(
+                      spacing: 4,
+                      children: [
+                        TextButton(
+                          onPressed: !idle
+                              ? null
+                              : () async {
+                                  final problem = await controller
+                                      .chooseFolder();
+                                  if (problem != null && context.mounted) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(content: Text(problem)),
+                                    );
+                                  }
+                                },
+                          child: const Text('Change folder'),
+                        ),
+                        if (state.customFolder)
+                          TextButton(
+                            onPressed: !idle ? null : controller.resetFolder,
+                            child: const Text('Use default'),
+                          ),
+                      ],
+                    ),
+                  ),
                 ],
                 const SizedBox(height: 6),
                 _Fact(

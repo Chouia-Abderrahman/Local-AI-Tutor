@@ -289,11 +289,9 @@ class _DocumentStudyTile extends ConsumerWidget {
     final colors = context.colors;
     return Panel(
       borderColor: selected ? colors.accent : null,
-      onTap: !canStudy
-          ? null
-          : picking
-          ? onToggle
-          : () => context.go('/study/session?doc=${doc.id}'),
+      onTap: picking
+          ? (canStudy ? onToggle : null)
+          : () => context.go('/study/mastery/${doc.id}'),
       onLongPress: !canStudy
           ? null
           : () {
@@ -308,7 +306,7 @@ class _DocumentStudyTile extends ConsumerWidget {
             height: 44,
             decoration: BoxDecoration(
               color: selected ? colors.accent : colors.accentSoft,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
               selected ? Icons.check_rounded : Icons.style_outlined,
@@ -354,22 +352,18 @@ class _DocumentStudyTile extends ConsumerWidget {
                         Pill(label: 'Caught up · study ahead', dense: true),
                     ],
                   ),
-                if (mastery != null)
-                  _MasteryBar(
-                    topics: mastery,
-                    onTap: picking
-                        ? (canStudy ? onToggle : null)
-                        : () => context.go('/study/mastery/${doc.id}'),
-                  ),
+                if (mastery != null) _MasteryBar(topics: mastery),
               ],
             ),
           ),
-          if (canStudy && !picking)
-            Icon(
-              Icons.play_circle_fill_rounded,
-              color: colors.accent,
-              size: 34,
+          if (canStudy && !picking) ...[
+            const SizedBox(width: 8),
+            IconButton.filled(
+              tooltip: 'Study this document',
+              onPressed: () => context.go('/study/session?doc=${doc.id}'),
+              icon: const Icon(Icons.play_arrow_rounded, size: 26),
             ),
+          ],
         ],
       ),
     );
@@ -377,46 +371,46 @@ class _DocumentStudyTile extends ConsumerWidget {
 }
 
 /// How much of a document is learned, in the colors of the mastery map,
-/// which a tap opens.
+/// with a link to it. Tapping the card opens the map.
 class _MasteryBar extends StatelessWidget {
-  const _MasteryBar({required this.topics, required this.onTap});
+  const _MasteryBar({required this.topics});
 
   final List<TopicMastery> topics;
-  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final m = documentMastery(topics);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.only(top: 10, bottom: 4),
-        child: Row(
-          children: [
-            Expanded(
-              child: ThinBar(
-                value: m.mastery,
-                height: 6,
-                color: masteryShade(
-                  context,
-                  started: m.started,
-                  mastery: m.mastery,
-                ),
+    final colors = context.colors;
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        children: [
+          Expanded(
+            child: ThinBar(
+              value: m.mastery,
+              height: 6,
+              color: masteryShade(
+                context,
+                started: m.started,
+                mastery: m.mastery,
               ),
             ),
-            const SizedBox(width: 10),
-            Text(
-              m.started
-                  ? '${(m.mastery * 100).round()}% mastery'
-                  : 'Mastery map',
-              style: context.text.labelSmall?.copyWith(
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            m.started ? '${(m.mastery * 100).round()}%' : 'Not started',
+            style: context.text.labelMedium?.copyWith(
+              color: colors.muted,
+              fontFeatures: const [FontFeature.tabularFigures()],
             ),
-            Icon(Icons.chevron_right, size: 16, color: context.colors.muted),
-          ],
-        ),
+          ),
+          const SizedBox(width: 10),
+          Text(
+            'Mastery map',
+            style: context.text.labelMedium?.copyWith(color: colors.accent),
+          ),
+          Icon(Icons.chevron_right, size: 18, color: colors.accent),
+        ],
       ),
     );
   }

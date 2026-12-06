@@ -140,7 +140,7 @@ class Panel extends StatelessWidget {
   Widget build(BuildContext context) {
     final content = Padding(padding: padding, child: child);
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final radius = BorderRadius.circular(20);
+    final radius = BorderRadius.circular(17);
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,

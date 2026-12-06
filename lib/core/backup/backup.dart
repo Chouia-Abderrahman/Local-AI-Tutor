@@ -81,6 +81,7 @@ class Backups {
     'backend_bench_run',
     'backup_interval',
     'backup_last',
+    'backup_folder',
   ];
 
   final AppDatabase db;
