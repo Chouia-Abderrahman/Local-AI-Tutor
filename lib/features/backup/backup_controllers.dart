@@ -52,7 +52,7 @@ class BackupState {
   final String? busy;
   final String? error;
 
-  /// A restore is unpacked and waits for the app to be reopened.
+  /// A restore is unpacked and waits for the app to restart.
   final bool restorePending;
 
   BackupState copyWith({

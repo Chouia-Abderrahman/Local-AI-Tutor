@@ -2,10 +2,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path_provider/path_provider.dart';
 
-import 'app/app.dart';
+import 'app/restart.dart';
 import 'core/backup/backup.dart';
 
 /// Nothing may stand between launching the app and its first frame: the
@@ -45,5 +44,5 @@ Future<void> main() async {
   } on Object catch (error) {
     debugPrint('Restore failed: $error');
   }
-  runApp(const ProviderScope(child: StudyApp()));
+  runApp(const AppRoot());
 }

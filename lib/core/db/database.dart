@@ -42,6 +42,12 @@ class AppDatabase extends _$AppDatabase {
     ),
   );
 
+  Future<void>? _closing;
+
+  /// Closes once; later calls wait for the same close.
+  @override
+  Future<void> close() => _closing ??= super.close();
+
   @override
   int get schemaVersion => 3;
 

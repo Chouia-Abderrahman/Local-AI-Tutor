@@ -1,9 +1,9 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../app/restart.dart';
 import '../../app/theme.dart';
 import '../../app/ui.dart';
 import '../../core/backup/backup.dart';
@@ -77,19 +77,19 @@ class BackupScreen extends ConsumerWidget {
                   Text('Restore ready', style: context.text.titleSmall),
                   const SizedBox(height: 4),
                   Text(
-                    'Close the app and open it again to finish. Until then '
-                    'the app still shows your current data.',
+                    'Restart the app to finish. Until then it still shows '
+                    'your current data.',
                     style: context.text.bodyMedium,
                   ),
                   const SizedBox(height: 10),
                   Wrap(
                     spacing: 8,
                     children: [
-                      if (Platform.isAndroid)
-                        FilledButton(
-                          onPressed: SystemNavigator.pop,
-                          child: const Text('Close app'),
-                        ),
+                      FilledButton.icon(
+                        onPressed: () => AppRoot.restart(context),
+                        icon: const Icon(Icons.restart_alt_rounded, size: 18),
+                        label: const Text('Restart now'),
+                      ),
                       TextButton(
                         onPressed: controller.cancelRestore,
                         child: const Text('Cancel restore'),

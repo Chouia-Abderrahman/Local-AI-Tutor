@@ -190,6 +190,31 @@ class _GenerateSheetState extends ConsumerState<_GenerateSheet> {
                 MoreKind.cloze =>
                   'Blanks other key words of each fact\'s sentence.',
               }, style: context.text.bodySmall),
+              if (!_adding || _moreKind == MoreKind.mcq) ...[
+                const SizedBox(height: 10),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: Icon(
+                        Icons.hourglass_bottom_rounded,
+                        size: 16,
+                        color: context.colors.accent,
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        'Multiple choice is the slowest to generate: each '
+                        'question needs three convincing wrong answers. '
+                        'Flashcards and fill in the blank are much quicker.',
+                        style: context.text.bodySmall,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
               if (_more != null) ...[
                 const SectionLabel('More per fact'),
                 SegmentedButton<int>(
