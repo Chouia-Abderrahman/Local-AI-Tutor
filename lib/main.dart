@@ -28,14 +28,11 @@ Future<void> main() async {
   } on Object catch (error) {
     debugPrint('Foreground service port: $error');
   }
-  // The licenses of the bundled fonts, for the licenses page.
+  // The license of the bundled font, for the licenses page.
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks([
       'Inter',
     ], await rootBundle.loadString('assets/fonts/OFL-Inter.txt'));
-    yield LicenseEntryWithLineBreaks([
-      'Fraunces',
-    ], await rootBundle.loadString('assets/fonts/OFL-Fraunces.txt'));
   });
   runApp(const ProviderScope(child: StudyApp()));
 }

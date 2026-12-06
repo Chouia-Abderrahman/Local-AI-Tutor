@@ -63,8 +63,8 @@ class CardFace extends StatelessWidget {
       fontFamily: Tokens.displayFamily,
       fontSize: headlineSize(headline),
       height: 1.22,
-      fontWeight: FontWeight.w600,
-      letterSpacing: -0.4,
+      fontWeight: FontWeight.w700,
+      letterSpacing: -0.3,
       color: context.scheme.onSurface,
     );
 

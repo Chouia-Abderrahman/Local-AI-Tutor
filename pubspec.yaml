@@ -76,19 +76,16 @@ flutter:
   uses-material-design: true
 
   assets:
-    # Inter and Fraunces are under the SIL Open Font License; the app shows
-    # the licenses on its licenses page.
+    # Inter, the app's font where San Francisco isn't available (everywhere
+    # but Apple devices), is under the SIL Open Font License; the app shows
+    # its license on the licenses page.
     - assets/fonts/OFL-Inter.txt
-    - assets/fonts/OFL-Fraunces.txt
 
   fonts:
     # Variable fonts: Flutter maps FontWeight onto the `wght` axis.
     - family: Inter
       fonts:
         - asset: assets/fonts/Inter-Variable.ttf
-    - family: Fraunces
-      fonts:
-        - asset: assets/fonts/Fraunces-Variable.ttf
 
 # Ship only the llama.cpp runtime (GGUF models); skip LiteRT-LM to keep the
 # APK small.

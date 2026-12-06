@@ -1,10 +1,12 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Local AI Tutor's look, taken from the app icon: warm paper pages, a
-/// blue-black ink and an amber spark. Rounded surfaces, Fraunces for what you
-/// study and Inter for the rest. Card styling follows the Verso flashcard
-/// app.
+/// Local AI Tutor's look, taken from the app icon: a blue-black ink and an
+/// amber spark. In light mode the page is white and the cards, rows and bars
+/// on it are warm off-white. Rounded surfaces, one sans-serif family: San
+/// Francisco on Apple devices, Inter (the closest open face) elsewhere. Card
+/// styling follows the Verso flashcard app.
 abstract final class Tokens {
   /// Buttons, inputs, option rows, panels.
   static const radius = 16.0;
@@ -18,11 +20,19 @@ abstract final class Tokens {
   /// Side padding of pages.
   static const gutter = 20.0;
 
-  /// UI face.
-  static const fontFamily = 'Inter';
+  static bool get _apple =>
+      defaultTargetPlatform == TargetPlatform.iOS ||
+      defaultTargetPlatform == TargetPlatform.macOS;
 
-  /// Display face, for question cards and big headings.
-  static const displayFamily = 'Fraunces';
+  /// UI face. San Francisco's text cut on iOS and macOS, where the system
+  /// supplies it; Apple's license keeps it off other platforms, so they get
+  /// Inter, which is drawn to match it.
+  static String get fontFamily => _apple ? 'CupertinoSystemText' : 'Inter';
+
+  /// Face for question cards and big headings: San Francisco's display cut
+  /// (tighter at large sizes) on Apple devices, Inter elsewhere.
+  static String get displayFamily =>
+      _apple ? 'CupertinoSystemDisplay' : 'Inter';
 }
 
 /// The app icon's colors: its background, its pages and its spark.
@@ -183,9 +193,9 @@ class AppColors extends ThemeExtension<AppColors> {
     muted: const Color(0xFF5E5F66),
     faint: const Color(0xFF9A9AA2),
     sunken: const Color(0xFFEFECE5),
-    raised: Colors.white,
-    frontTop: Colors.white,
-    frontBottom: const Color(0xFFF8F5EF),
+    raised: const Color(0xFFF8F6F1),
+    frontTop: const Color(0xFFF8F6F1),
+    frontBottom: const Color(0xFFF1EEE6),
     backTopMix: 0.06,
     backBottomMix: 0.12,
     shadow: Brand.ink,
@@ -298,7 +308,9 @@ extension AppThemeContext on BuildContext {
 }
 
 abstract final class AppTheme {
-  static const _canvasLight = Color(0xFFF8F6F1);
+  // The page is white; what sits on it (cards, rows, bars) is off-white.
+  static const _canvasLight = Colors.white;
+  static const _elementLight = Color(0xFFF8F6F1);
   // The icon's background.
   static const _canvasDark = Brand.ink;
   static const _inkLight = Brand.ink;
@@ -308,7 +320,7 @@ abstract final class AppTheme {
     final dark = brightness == Brightness.dark;
     final canvas = dark ? _canvasDark : _canvasLight;
     final ink = dark ? _inkDark : _inkLight;
-    final surface = dark ? const Color(0xFF1C1F25) : Colors.white;
+    final surface = dark ? const Color(0xFF1C1F25) : _elementLight;
     // Opaque washes of the accent for "container" slots.
     Color wash(double amount) =>
         Color.alphaBlend(c.accent.withValues(alpha: amount), surface);
@@ -378,19 +390,19 @@ abstract final class AppTheme {
       letterSpacing: spacing,
       color: color ?? ink,
     );
-    TextStyle display(double size, double height, {double spacing = -0.3}) =>
+    TextStyle display(double size, double height, {double spacing = -0.2}) =>
         TextStyle(
           fontFamily: Tokens.displayFamily,
           fontSize: size,
           height: height,
-          fontWeight: FontWeight.w600,
+          fontWeight: FontWeight.w700,
           letterSpacing: spacing,
           color: ink,
         );
     return TextTheme(
-      displayLarge: display(44, 1.12, spacing: -0.8),
-      displayMedium: display(34, 1.16, spacing: -0.5),
-      displaySmall: display(28, 1.2),
+      displayLarge: display(44, 1.12, spacing: -0.5),
+      displayMedium: display(34, 1.16, spacing: -0.4),
+      displaySmall: display(28, 1.2, spacing: -0.3),
       headlineLarge: display(26, 1.22),
       headlineMedium: display(22, 1.26, spacing: 0),
       headlineSmall: ui(19, 1.3, weight: FontWeight.w600, spacing: -0.2),
