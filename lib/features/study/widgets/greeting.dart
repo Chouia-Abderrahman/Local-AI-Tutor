@@ -48,10 +48,23 @@ String pickGreeting(List<String> lines, String? last, Random random) {
   return from[random.nextInt(from.length)];
 }
 
-/// The Study tab's headline for this launch: the time-of-day greeting or a
-/// motivational line, a different one from the last launch.
+/// The Study tab's headline for this opening of the app: the time-of-day
+/// greeting or a motivational line, a different one from last time. A new
+/// line is picked at launch and when the app comes back after
+/// [_awayForNewLine] or more; never while it's in use.
 final greetingProvider = FutureProvider<String>((ref) async {
   const key = 'greeting_last';
+  DateTime? hiddenAt;
+  final listener = AppLifecycleListener(
+    onHide: () => hiddenAt = DateTime.now(),
+    onShow: () {
+      final away = hiddenAt == null
+          ? Duration.zero
+          : DateTime.now().difference(hiddenAt!);
+      if (away >= _awayForNewLine) ref.invalidateSelf();
+    },
+  );
+  ref.onDispose(listener.dispose);
   final db = ref.read(databaseProvider);
   final line = pickGreeting(
     [timeGreeting(DateTime.now()), ...studyMotivations],
@@ -61,6 +74,8 @@ final greetingProvider = FutureProvider<String>((ref) async {
   await db.setSetting(key, line);
   return line;
 });
+
+const _awayForNewLine = Duration(minutes: 30);
 
 /// The Study tab's headline, faded in once when the app opens.
 class StudyGreeting extends ConsumerWidget {

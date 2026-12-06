@@ -237,9 +237,16 @@ class ChatController extends Notifier<ChatState> {
     final useGeneral = general ?? state.general;
     final repo = ref.read(chatRepositoryProvider);
     final db = ref.read(databaseProvider);
-    final history = await repo.messages(threadId);
-    // Asked again: the question is already in the conversation.
-    if (!again) await repo.add(threadId, 'user', text);
+    var history = await repo.messages(threadId);
+    if (again) {
+      // Asked again: the question is already in the conversation. Leave it
+      // and the reply that said the document doesn't cover it out of the
+      // history, so the model doesn't just repeat that.
+      final asked = history.lastIndexWhere((m) => m.role == 'user');
+      if (asked >= 0) history = history.sublist(0, asked);
+    } else {
+      await repo.add(threadId, 'user', text);
+    }
     if (history.isEmpty) {
       final thread = await repo.thread(threadId);
       if (thread != null &&

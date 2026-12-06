@@ -11,6 +11,7 @@ import '../../app/app.dart';
 import '../../app/providers.dart';
 import '../../core/backup/backup.dart';
 import '../background/background_tasks.dart';
+import '../generate/generate_controllers.dart';
 
 /// How often a backup is written to the backups folder.
 enum BackupInterval {
@@ -227,6 +228,12 @@ class BackupController extends Notifier<BackupState> {
   /// at [path] to replace it when the app is next opened.
   Future<bool> restore(String path) async =>
       await _run('Restoring', () async {
+        final runner = ref.read(generationRunnerProvider);
+        if (runner.isActive && !runner.state.paused) {
+          throw const BackupException(
+            'Questions are being generated. Pause generation, then restore.',
+          );
+        }
         await _backUpToFolder();
         await (await _backups()).stageRestore(path);
         if (ref.mounted) state = state.copyWith(restorePending: true);

@@ -556,7 +556,7 @@ class _Messages extends ConsumerWidget {
                   documentId: document.id,
                   threadId: threadId,
                   message: m,
-                  question: i > 0 ? messages[i - 1].content : '',
+                  question: questionBefore(messages, i),
                 ),
         if (chat.busy) _PendingReply(text: chat.streaming, model: model),
       ],
@@ -1170,6 +1170,16 @@ class _ModeToggle extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// The user's last message before message [index]: the question a reply
+/// answers. A web or general-knowledge answer follows another reply to the
+/// same question.
+String questionBefore(List<ChatMessage> messages, int index) {
+  for (var i = index - 1; i >= 0; i--) {
+    if (messages[i].role == 'user') return messages[i].content;
+  }
+  return '';
 }
 
 /// Opens the chat about [document].
