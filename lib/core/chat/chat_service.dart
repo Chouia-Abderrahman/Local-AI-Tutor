@@ -82,6 +82,7 @@ class ReplyMeta {
     required this.unsupported,
     required this.notFound,
     this.webSources = const [],
+    this.general = false,
   });
 
   factory ReplyMeta.fromJson(String? raw) {
@@ -98,6 +99,7 @@ class ReplyMeta {
         for (final s in (json['unsupported'] as List? ?? const [])) '$s',
       ],
       notFound: json['notFound'] == true,
+      general: json['general'] == true,
       webSources: [
         for (final w in (json['web'] as List? ?? const []))
           WebSource(
@@ -121,10 +123,15 @@ class ReplyMeta {
   /// The document didn't seem to cover the question.
   final bool notFound;
 
+  /// The model was allowed to answer from its own knowledge as well as the
+  /// document: sentences the excerpts don't back up came from the model.
+  final bool general;
+
   String toJson() => jsonEncode({
     'citations': [for (final c in citations) c.toJson()],
     'unsupported': unsupported,
     'notFound': notFound,
+    if (general) 'general': true,
     'web': [
       for (final w in webSources)
         {'n': w.number, 'title': w.title, 'url': w.url},
@@ -140,6 +147,7 @@ List<LlmMessage> chatMessages({
   required List<ChatMessage> history,
   required ChatMode mode,
   required String? language,
+  bool general = false,
 }) {
   final style = switch (mode) {
     ChatMode.ask => 'Answer briefly, in two to four sentences.',
@@ -155,12 +163,20 @@ List<LlmMessage> chatMessages({
         ].join('\n\n');
   return [
     LlmMessage.system(
-      'You help a student understand their document. Answer only from the '
-      'excerpts of the document given below, and cite them with their '
-      'number, like [1]. If the excerpts do not contain the answer, say that '
-      'the document does not seem to cover it, and do not answer from your '
-      'own knowledge. $style Write in ${languageName(language)}.\n\n'
-      'Excerpts:\n$excerptText',
+      general
+          ? 'You help a student understand their document. When the excerpts '
+                'of the document given below answer the question, answer from '
+                'them and cite them with their number, like [1]. When they do '
+                'not, or only in part, answer from your own general knowledge '
+                'as well, and give no number for what you add. Never invent '
+                'a citation. $style Write in ${languageName(language)}.\n\n'
+                'Excerpts:\n$excerptText'
+          : 'You help a student understand their document. Answer only from '
+                'the excerpts of the document given below, and cite them with '
+                'their number, like [1]. If the excerpts do not contain the '
+                'answer, say that the document does not seem to cover it, and '
+                'do not answer from your own knowledge. $style Write in '
+                '${languageName(language)}.\n\nExcerpts:\n$excerptText',
     ),
     for (final m
         in history.length > 4 ? history.sublist(history.length - 4) : history)

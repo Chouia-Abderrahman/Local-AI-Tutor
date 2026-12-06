@@ -108,6 +108,7 @@ class ChatState {
     this.streaming = '',
     this.error,
     this.mode = ChatMode.ask,
+    this.general = false,
   });
 
   final bool busy;
@@ -117,16 +118,21 @@ class ChatState {
   final String? error;
   final ChatMode mode;
 
+  /// Answers may draw on the model's own knowledge, not only the document.
+  final bool general;
+
   ChatState copyWith({
     bool? busy,
     String? streaming,
     String? Function()? error,
     ChatMode? mode,
+    bool? general,
   }) => ChatState(
     busy: busy ?? this.busy,
     streaming: streaming ?? this.streaming,
     error: error == null ? this.error : error(),
     mode: mode ?? this.mode,
+    general: general ?? this.general,
   );
 }
 
@@ -134,13 +140,61 @@ class ChatController extends Notifier<ChatState> {
   StreamSubscription<LlmChunk>? _subscription;
   Completer<void>? _replyDone;
 
+  static const generalKey = 'chat_general_knowledge';
+
   @override
   ChatState build() {
     ref.onDispose(() => _subscription?.cancel());
+    ref.read(databaseProvider).getSetting(generalKey).then((value) {
+      if (ref.mounted && value == 'true') {
+        state = state.copyWith(general: true);
+      }
+    });
     return const ChatState();
   }
 
   void setMode(ChatMode mode) => state = state.copyWith(mode: mode);
+
+  /// Lets answers draw on the model's own knowledge; remembered.
+  Future<void> setGeneral(bool general) async {
+    state = state.copyWith(general: general);
+    await ref
+        .read(databaseProvider)
+        .setSetting(generalKey, general ? 'true' : null);
+  }
+
+  /// Answers [question] again, from the document and the model's own
+  /// knowledge, after the document didn't cover it.
+  Future<void> answerFromKnowledge(
+    int documentId,
+    int threadId,
+    String question,
+  ) async {
+    if (state.busy) return;
+    state = state.copyWith(busy: true, streaming: '', error: () => null);
+    try {
+      await ref
+          .read(modelUseProvider)
+          .run(
+            title: 'Writing an answer',
+            detail: ChatRepository.titleFrom(question),
+            documentId: documentId,
+            threadId: threadId,
+            body: (engine) => _answer(
+              engine,
+              documentId,
+              threadId,
+              question,
+              general: true,
+              again: true,
+            ),
+          );
+    } on Object catch (error) {
+      if (ref.mounted) state = state.copyWith(error: () => '$error');
+    } finally {
+      if (ref.mounted) state = state.copyWith(busy: false, streaming: '');
+    }
+  }
 
   /// Answers [question] in conversation [threadId]. False when the question
   /// couldn't even be asked (no model, for one), so the screen can give the
@@ -176,12 +230,16 @@ class ChatController extends Notifier<ChatState> {
     LlmEngine engine,
     int documentId,
     int threadId,
-    String text,
-  ) async {
+    String text, {
+    bool? general,
+    bool again = false,
+  }) async {
+    final useGeneral = general ?? state.general;
     final repo = ref.read(chatRepositoryProvider);
     final db = ref.read(databaseProvider);
     final history = await repo.messages(threadId);
-    await repo.add(threadId, 'user', text);
+    // Asked again: the question is already in the conversation.
+    if (!again) await repo.add(threadId, 'user', text);
     if (history.isEmpty) {
       final thread = await repo.thread(threadId);
       if (thread != null &&
@@ -211,6 +269,7 @@ class ChatController extends Notifier<ChatState> {
       history: history,
       mode: state.mode,
       language: document.language,
+      general: useGeneral,
     );
     final buffer = StringBuffer();
     final sinceFlush = Stopwatch()..start();
@@ -257,10 +316,13 @@ class ChatController extends Notifier<ChatState> {
           for (final s in grounding)
             if (!s.supported) s.text,
         ],
+        // With general knowledge allowed, the reply answers anyway; "not
+        // found" then means it is mostly the model's own.
         notFound:
             excerpts.isEmpty ||
-            saysNotFound(reply) ||
+            (!useGeneral && saysNotFound(reply)) ||
             mostlyUnsupported(grounding),
+        general: useGeneral,
       );
       await repo.add(threadId, 'assistant', reply, meta: meta.toJson());
     }

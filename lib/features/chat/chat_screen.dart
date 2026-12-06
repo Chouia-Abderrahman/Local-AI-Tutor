@@ -186,6 +186,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
             busy: chat.busy,
             mode: chat.mode,
             onMode: controller.setMode,
+            general: chat.general,
+            onGeneral: controller.setGeneral,
             onStop: controller.stop,
             onSend: threadId == null
                 ? null
@@ -748,7 +750,13 @@ class _AssistantMessage extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _ReplyHeader(
-            label: message.usedWeb ? 'From the web' : 'From your document',
+            label: message.usedWeb
+                ? 'From the web'
+                : !meta.general || (unsupported.isEmpty && !meta.notFound)
+                ? 'From your document'
+                : meta.notFound
+                ? 'From general knowledge'
+                : 'From your document and general knowledge',
             trailing: message.usedWeb
                 ? const Tag('Web', tone: TagTone.accent, icon: Icons.public)
                 : null,
@@ -776,7 +784,10 @@ class _AssistantMessage extends ConsumerWidget {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                'Dotted sentences are not backed by your document.',
+                meta.general
+                    ? "Dotted sentences come from the model's general "
+                          'knowledge, not your document. Check them.'
+                    : 'Dotted sentences are not backed by your document.',
                 style: context.text.bodySmall,
               ),
             ),
@@ -822,37 +833,57 @@ class _AssistantMessage extends ConsumerWidget {
                   },
                 ),
               ),
-          if (meta.notFound && !message.usedWeb) ...[
+          if (meta.notFound && !meta.general && !message.usedWeb) ...[
             const SizedBox(height: 8),
             Panel(
-              padding: const EdgeInsets.fromLTRB(10, 6, 4, 6),
+              padding: const EdgeInsets.fromLTRB(12, 10, 4, 4),
               color: context.scheme.surfaceContainer,
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Text(
-                      'Your document does not seem to cover this.',
-                      style: context.text.bodySmall,
-                    ),
+                  Text(
+                    'Your document does not seem to cover this.',
+                    style: context.text.bodySmall,
                   ),
                   if (question.isNotEmpty)
-                    TextButton.icon(
-                      icon: const Icon(Icons.travel_explore, size: 17),
-                      label: const Text('Search the web'),
-                      onPressed: () async {
-                        if (!await ensureWebAllowed(context, ref, documentId)) {
-                          return;
-                        }
-                        await ref
-                            .read(chatControllerProvider.notifier)
-                            .searchWeb(documentId, threadId, question);
-                      },
+                    Wrap(
+                      children: [
+                        TextButton.icon(
+                          icon: const Icon(Icons.lightbulb_outline, size: 17),
+                          label: const Text('Use general knowledge'),
+                          onPressed: () => ref
+                              .read(chatControllerProvider.notifier)
+                              .answerFromKnowledge(
+                                documentId,
+                                threadId,
+                                question,
+                              ),
+                        ),
+                        TextButton.icon(
+                          icon: const Icon(Icons.travel_explore, size: 17),
+                          label: const Text('Search the web'),
+                          onPressed: () async {
+                            if (!await ensureWebAllowed(
+                              context,
+                              ref,
+                              documentId,
+                            )) {
+                              return;
+                            }
+                            await ref
+                                .read(chatControllerProvider.notifier)
+                                .searchWeb(documentId, threadId, question);
+                          },
+                        ),
+                      ],
                     ),
                 ],
               ),
             ),
           ],
-          if (!meta.notFound && !message.usedWeb && question.isNotEmpty)
+          if ((!meta.notFound || meta.general) &&
+              !message.usedWeb &&
+              question.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
               child: Row(
@@ -867,11 +898,12 @@ class _AssistantMessage extends ConsumerWidget {
                       );
                     },
                   ),
-                  _ReplyAction(
-                    icon: Icons.bookmark_add_outlined,
-                    label: 'Save as card',
-                    onTap: () => _saveAsCard(context, ref, meta),
-                  ),
+                  if (!meta.notFound)
+                    _ReplyAction(
+                      icon: Icons.bookmark_add_outlined,
+                      label: 'Save as card',
+                      onTap: () => _saveAsCard(context, ref, meta),
+                    ),
                 ],
               ),
             ),
@@ -988,6 +1020,8 @@ class _Composer extends StatelessWidget {
     required this.busy,
     required this.mode,
     required this.onMode,
+    required this.general,
+    required this.onGeneral,
     required this.onSend,
     required this.onStop,
   });
@@ -996,6 +1030,8 @@ class _Composer extends StatelessWidget {
   final bool busy;
   final ChatMode mode;
   final void Function(ChatMode mode) onMode;
+  final bool general;
+  final void Function(bool general) onGeneral;
   final VoidCallback? onSend;
   final VoidCallback onStop;
 
@@ -1024,9 +1060,16 @@ class _Composer extends StatelessWidget {
                     const SizedBox(width: 6),
                   ],
                   const Spacer(),
-                  Text(
-                    'Answers cite your document',
-                    style: context.text.bodySmall?.copyWith(fontSize: 11.5),
+                  Tooltip(
+                    message: general
+                        ? 'Answers can go beyond your document'
+                        : 'Answers come only from your document',
+                    child: _ModeToggle(
+                      label: 'General knowledge',
+                      icon: general ? Icons.lightbulb : Icons.lightbulb_outline,
+                      selected: general,
+                      onTap: busy ? null : () => onGeneral(!general),
+                    ),
                   ),
                 ],
               ),
@@ -1042,8 +1085,10 @@ class _Composer extends StatelessWidget {
                       maxLines: 5,
                       textInputAction: TextInputAction.send,
                       onSubmitted: (_) => onSend?.call(),
-                      decoration: const InputDecoration(
-                        hintText: 'Ask about the document',
+                      decoration: InputDecoration(
+                        hintText: general
+                            ? 'Ask anything; the document comes first'
+                            : 'Ask about the document',
                       ),
                     ),
                   ),
@@ -1073,9 +1118,15 @@ class _Composer extends StatelessWidget {
 }
 
 class _ModeToggle extends StatelessWidget {
-  const _ModeToggle({required this.label, required this.selected, this.onTap});
+  const _ModeToggle({
+    required this.label,
+    required this.selected,
+    this.icon,
+    this.onTap,
+  });
 
   final String label;
+  final IconData? icon;
   final bool selected;
   final VoidCallback? onTap;
 
@@ -1095,11 +1146,26 @@ class _ModeToggle extends StatelessWidget {
       onTap: onTap,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-        child: Text(
-          label,
-          style: context.text.labelMedium?.copyWith(
-            color: selected ? context.scheme.onSecondaryContainer : null,
-          ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (icon != null) ...[
+              Icon(
+                icon,
+                size: 14,
+                color: selected
+                    ? context.scheme.onSecondaryContainer
+                    : context.colors.muted,
+              ),
+              const SizedBox(width: 4),
+            ],
+            Text(
+              label,
+              style: context.text.labelMedium?.copyWith(
+                color: selected ? context.scheme.onSecondaryContainer : null,
+              ),
+            ),
+          ],
         ),
       ),
     ),

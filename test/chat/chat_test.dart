@@ -125,6 +125,39 @@ void main() {
     expect(messages.last.text, 'Where is ATP made?');
   });
 
+  test('general knowledge mode lets the model answer beyond the excerpts', () {
+    final strict = chatMessages(
+      question: 'What is ATP?',
+      excerpts: const [],
+      history: const [],
+      mode: ChatMode.ask,
+      language: 'en',
+    );
+    expect(strict.first.text, contains('do not answer from your own'));
+    final general = chatMessages(
+      question: 'What is ATP?',
+      excerpts: const [],
+      history: const [],
+      mode: ChatMode.ask,
+      language: 'en',
+      general: true,
+    );
+    expect(general.first.text, contains('your own general knowledge'));
+    expect(general.first.text, isNot(contains('do not answer from your own')));
+
+    // The flag survives storage; older replies read as document-only.
+    final meta = ReplyMeta.fromJson(
+      const ReplyMeta(
+        citations: [],
+        unsupported: [],
+        notFound: true,
+        general: true,
+      ).toJson(),
+    );
+    expect(meta.general, isTrue);
+    expect(ReplyMeta.fromJson('{"notFound":true}').general, isFalse);
+  });
+
   test('saving an answer as a card quotes the supporting sentence', () async {
     final repo = ChatRepository(db);
     final excerpts = await Retriever(db).search(documentId, 'ATP mitochondria');
