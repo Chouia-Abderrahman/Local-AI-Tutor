@@ -9,6 +9,8 @@ import '../features/library/library_screen.dart';
 import '../features/library/section_screen.dart';
 import '../features/mastery/mastery_screen.dart';
 import '../features/model/model_lab_screen.dart';
+import '../features/onboarding/onboarding_controller.dart';
+import '../features/onboarding/onboarding_screen.dart';
 import '../features/settings/settings_screen.dart';
 import '../features/study/session_screen.dart';
 import '../features/study/study_screen.dart';
@@ -17,7 +19,17 @@ import '../features/web/web_settings_screen.dart';
 final routerProvider = Provider<GoRouter>((ref) {
   final router = GoRouter(
     initialLocation: '/study',
+    // First open: the setup screens, until finished or skipped.
+    redirect: (context, state) async {
+      if (state.matchedLocation == '/welcome') return null;
+      final done = await ref.read(onboardingProvider.future);
+      return done ? null : '/welcome';
+    },
     routes: [
+      GoRoute(
+        path: '/welcome',
+        builder: (context, state) => const OnboardingScreen(),
+      ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => HomeShell(shell: shell),
         branches: [

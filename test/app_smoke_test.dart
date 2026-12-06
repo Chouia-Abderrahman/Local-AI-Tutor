@@ -9,7 +9,7 @@ import 'package:pdf_study_assistant/core/llm/fake_llm_engine.dart';
 import 'package:pdf_study_assistant/core/llm/llm_engine.dart';
 
 void main() {
-  testWidgets('app opens on Study and asks for a model', (tester) async {
+  testWidgets('first open shows setup, then Study', (tester) async {
     final db = AppDatabase(NativeDatabase.memory());
     await tester.pumpWidget(
       ProviderScope(
@@ -22,12 +22,23 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Study is the first tab and shows the app mark.
+    // First open: the setup screens.
+    expect(find.text('Study your own documents'), findsOneWidget);
+    await tester.tap(find.text('Next'));
+    await tester.pumpAndSettle();
+    expect(find.text('Choose an AI model'), findsOneWidget);
+    await tester.tap(find.text('Skip'));
+    await tester.pumpAndSettle();
+    expect(await db.getSetting('onboarded'), 'true');
+
+    // Study is the first tab and shows the app mark; the model setup panel
+    // is on Documents.
     expect(find.text('Local AI Tutor'), findsOneWidget);
-    expect(find.text('Set up the on-device model'), findsOneWidget);
+    expect(find.text('Set up the on-device model'), findsNothing);
 
     await tester.tap(find.text('Documents'));
     await tester.pumpAndSettle();
+    expect(find.text('Set up the on-device model'), findsOneWidget);
     expect(find.text('Your study shelf is empty'), findsOneWidget);
     expect(find.text('Import a document'), findsOneWidget);
 

@@ -80,8 +80,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                     ModelStatusButton(),
                   ],
                 ),
-                const ModelSetupBanner(),
-                const SizedBox(height: 10),
+                const SizedBox(height: 18),
                 if (picking)
                   Row(
                     children: [
@@ -98,7 +97,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                     ],
                   )
                 else
-                  const RotatingGreeting(),
+                  const StudyGreeting(),
                 const SizedBox(height: 4),
                 if (picking)
                   Text(

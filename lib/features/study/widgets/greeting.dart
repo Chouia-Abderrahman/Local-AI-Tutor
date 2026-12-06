@@ -1,7 +1,9 @@
-import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../app/providers.dart';
 
 /// "Good morning" and the like, for [now].
 String timeGreeting(DateTime now) {
@@ -12,8 +14,7 @@ String timeGreeting(DateTime now) {
   return 'Good evening';
 }
 
-/// Lines shown after the greeting, a few at a time. Kept under about 40
-/// characters so they fit two lines on a small phone.
+/// Lines shown in place of the greeting, one per launch.
 const studyMotivations = [
   'Small sessions add up',
   'One card at a time',
@@ -37,95 +38,44 @@ const studyMotivations = [
   'Quiz yourself, not your notes',
 ];
 
-/// The Study tab's headline: the time-of-day greeting, then a motivational
-/// line every [interval], drawn without repeats until all have been shown.
-class RotatingGreeting extends StatefulWidget {
-  const RotatingGreeting({
-    super.key,
-    this.interval = const Duration(seconds: 9),
-    this.lines = studyMotivations,
-    this.random,
-  });
-
-  final Duration interval;
-  final List<String> lines;
-  final Random? random;
-
-  @override
-  State<RotatingGreeting> createState() => _RotatingGreetingState();
+/// A line for this launch from [lines], never [last] when there's a choice.
+String pickGreeting(List<String> lines, String? last, Random random) {
+  final options = [
+    for (final line in lines)
+      if (line != last) line,
+  ];
+  final from = options.isEmpty ? lines : options;
+  return from[random.nextInt(from.length)];
 }
 
-class _RotatingGreetingState extends State<RotatingGreeting> {
-  late final Random _random = widget.random ?? Random();
-  final _bag = <String>[];
-  late String _text = timeGreeting(DateTime.now());
-  Timer? _timer;
+/// The Study tab's headline for this launch: the time-of-day greeting or a
+/// motivational line, a different one from the last launch.
+final greetingProvider = FutureProvider<String>((ref) async {
+  const key = 'greeting_last';
+  final db = ref.read(databaseProvider);
+  final line = pickGreeting(
+    [timeGreeting(DateTime.now()), ...studyMotivations],
+    await db.getSetting(key),
+    Random(),
+  );
+  await db.setSetting(key, line);
+  return line;
+});
+
+/// The Study tab's headline, faded in once when the app opens.
+class StudyGreeting extends ConsumerWidget {
+  const StudyGreeting({super.key});
 
   @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(widget.interval, (_) => _next());
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  void _next() {
-    if (_bag.isEmpty) {
-      // A new round: every line once, plus the greeting, shuffled; never
-      // the line just shown first.
-      _bag
-        ..addAll([...widget.lines, timeGreeting(DateTime.now())])
-        ..shuffle(_random);
-      if (_bag.length > 1 && _bag.last == _text) {
-        _bag.insert(0, _bag.removeLast());
-      }
-    }
-    if (mounted) setState(() => _text = _bag.removeLast());
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final line = ref.watch(greetingProvider).value;
     final style = Theme.of(context).textTheme.displaySmall!;
-    final still = MediaQuery.disableAnimationsOf(context);
-    // Two lines tall whatever is shown, so nothing below jumps.
-    final height =
-        style.fontSize! *
-        (style.height ?? 1.2) *
-        2 *
-        MediaQuery.textScalerOf(context).scale(1);
-    return SizedBox(
-      height: height,
-      width: double.infinity,
-      child: AnimatedSwitcher(
-        duration: Duration(milliseconds: still ? 0 : 520),
-        switchInCurve: Curves.easeOutCubic,
-        switchOutCurve: Curves.easeInCubic,
-        layoutBuilder: (current, previous) => Stack(
-          alignment: Alignment.bottomLeft,
-          children: [...previous, ?current],
-        ),
-        transitionBuilder: (child, animation) => FadeTransition(
-          opacity: animation,
-          child: SlideTransition(
-            position: Tween(
-              begin: const Offset(0, 0.18),
-              end: Offset.zero,
-            ).animate(animation),
-            child: child,
-          ),
-        ),
-        child: Text(
-          _text,
-          key: ValueKey(_text),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: style,
-        ),
+    return AnimatedOpacity(
+      opacity: line == null ? 0 : 1,
+      duration: Duration(
+        milliseconds: MediaQuery.disableAnimationsOf(context) ? 0 : 400,
       ),
+      child: Text(line ?? ' ', style: style),
     );
   }
 }

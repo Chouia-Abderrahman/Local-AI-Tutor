@@ -31,7 +31,7 @@ class SettingsScreen extends ConsumerWidget {
         padding: const EdgeInsets.fromLTRB(Tokens.gutter, 0, Tokens.gutter, 32),
         children: [
           const SectionLabel('Appearance'),
-          const _ThemePicker(),
+          const ThemePicker(),
           const SectionLabel('AI'),
           PanelList(
             children: [
@@ -114,8 +114,8 @@ class SettingsScreen extends ConsumerWidget {
 }
 
 /// System, light or dark, and the accent color.
-class _ThemePicker extends ConsumerWidget {
-  const _ThemePicker();
+class ThemePicker extends ConsumerWidget {
+  const ThemePicker({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
