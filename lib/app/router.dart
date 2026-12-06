@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/backup/backup_screen.dart';
 import '../features/chat/chat_list_screen.dart';
 import '../features/chat/chat_screen.dart';
 import '../features/home/home_shell.dart';
@@ -117,6 +118,10 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: 'model',
                     builder: (context, state) => const ModelLabScreen(),
+                  ),
+                  GoRoute(
+                    path: 'backup',
+                    builder: (context, state) => const BackupScreen(),
                   ),
                   GoRoute(
                     path: 'web',

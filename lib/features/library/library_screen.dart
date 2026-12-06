@@ -245,6 +245,7 @@ class _QuestionMix extends StatelessWidget {
               child: SizedBox(
                 height: 5,
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     for (final (i, k) in kinds.indexed) ...[
                       if (i > 0)

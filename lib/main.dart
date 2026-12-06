@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 
 import 'app/app.dart';
+import 'core/backup/backup.dart';
 
 /// Nothing may stand between launching the app and its first frame: the
 /// Android splash screen stays until Flutter draws, so anything slow or
@@ -34,5 +36,14 @@ Future<void> main() async {
       'Inter',
     ], await rootBundle.loadString('assets/fonts/OFL-Inter.txt'));
   });
+  // A restore picked last time replaces the data before the database opens.
+  // Rare, and only renames files.
+  try {
+    if (await Backups.applyPending(await getApplicationSupportDirectory())) {
+      debugPrint('Restored a backup.');
+    }
+  } on Object catch (error) {
+    debugPrint('Restore failed: $error');
+  }
   runApp(const ProviderScope(child: StudyApp()));
 }

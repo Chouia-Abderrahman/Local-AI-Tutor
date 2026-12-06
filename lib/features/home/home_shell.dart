@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../app/theme.dart';
+import '../backup/backup_controllers.dart';
 import '../background/keep_alive.dart';
 import '../generate/background_policy.dart';
 import '../generate/generate_controllers.dart';
@@ -30,6 +31,8 @@ class HomeShell extends ConsumerWidget {
     ref.read(backendTunerProvider);
     // Pause generation on low battery when not plugged in (Android).
     ref.watch(powerPolicyProvider);
+    // Automatic backups, when turned on.
+    ref.watch(backupSchedulerProvider);
     return Scaffold(
       body: shell,
       bottomNavigationBar: DecoratedBox(

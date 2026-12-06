@@ -6,6 +6,7 @@ import '../../app/app.dart';
 import '../../app/appearance.dart';
 import '../../app/theme.dart';
 import '../../app/ui.dart';
+import '../backup/backup_controllers.dart';
 import '../model/model_controllers.dart';
 import '../web/web_controllers.dart';
 
@@ -17,6 +18,7 @@ class SettingsScreen extends ConsumerWidget {
     final model = ref.watch(activeModelProvider);
     final installed = ref.watch(installedModelsProvider).value ?? const [];
     final web = ref.watch(webSettingsProvider).value;
+    final backup = ref.watch(backupControllerProvider);
     final defaultName = model.path == null
         ? null
         : installed.where((m) => m.path == model.path).firstOrNull?.name ??
@@ -65,6 +67,27 @@ class SettingsScreen extends ConsumerWidget {
                   color: context.colors.muted,
                 ),
                 onTap: () => context.go('/settings/web'),
+              ),
+            ],
+          ),
+          const SectionLabel('Your data'),
+          PanelList(
+            children: [
+              PanelRow(
+                leading: const Icon(Icons.backup_outlined),
+                title: const Text('Backup and restore'),
+                subtitle: Text(switch (backup) {
+                  BackupState(interval: BackupInterval.off) =>
+                    'Export, restore, automatic backups off',
+                  BackupState(:final interval) =>
+                    'Automatic backups ${interval.label.toLowerCase()}',
+                }),
+                trailing: Icon(
+                  Icons.chevron_right,
+                  size: 20,
+                  color: context.colors.muted,
+                ),
+                onTap: () => context.go('/settings/backup'),
               ),
             ],
           ),
