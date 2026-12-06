@@ -596,6 +596,29 @@ class SheetHeader extends StatelessWidget {
   );
 }
 
+/// "3 Dec", or "3 Dec 2025" outside the current year.
+String shortDate(DateTime date, {DateTime? now}) {
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  final local = date.toLocal();
+  final day = '${local.day} ${months[local.month - 1]}';
+  return local.year == (now ?? DateTime.now()).year
+      ? day
+      : '$day ${local.year}';
+}
+
 String plural(int n, String one, [String? many]) =>
     '$n ${n == 1 ? one : (many ?? '${one}s')}';
 

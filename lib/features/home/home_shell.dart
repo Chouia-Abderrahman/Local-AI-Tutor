@@ -9,7 +9,8 @@ import '../generate/generate_controllers.dart';
 import '../generate/power_policy.dart';
 import '../model/backend_tuner.dart';
 
-/// Bottom navigation between the four main tabs.
+/// Bottom navigation between the four main tabs. Study comes first and is
+/// where the app opens.
 class HomeShell extends ConsumerWidget {
   const HomeShell({super.key, required this.shell});
 
@@ -43,14 +44,14 @@ class HomeShell extends ConsumerWidget {
           ),
           destinations: const [
             NavigationDestination(
-              icon: Icon(Icons.collections_bookmark_outlined),
-              selectedIcon: Icon(Icons.collections_bookmark),
-              label: 'Library',
-            ),
-            NavigationDestination(
               icon: Icon(Icons.school_outlined),
               selectedIcon: Icon(Icons.school),
               label: 'Study',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.collections_bookmark_outlined),
+              selectedIcon: Icon(Icons.collections_bookmark),
+              label: 'Documents',
             ),
             NavigationDestination(
               icon: Icon(Icons.chat_bubble_outline),

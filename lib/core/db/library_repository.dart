@@ -46,6 +46,27 @@ class LibraryRepository {
           ]))
           .watch();
 
+  /// Active questions of every document, counted by type (`mcq`,
+  /// `flashcard`, `cloze`), as in the document page's counts. Updates as
+  /// questions are added or retired.
+  Stream<Map<int, Map<String, int>>> watchQuestionTypes() => db
+      .customSelect(
+        'SELECT f.document_id AS d, q.type AS t, COUNT(*) AS n '
+        'FROM questions q JOIN facts f ON f.id = q.fact_id '
+        "WHERE q.status = 'active' AND f.status = 'active' "
+        'GROUP BY f.document_id, q.type',
+        readsFrom: {db.questions, db.facts},
+      )
+      .watch()
+      .map((rows) {
+        final counts = <int, Map<String, int>>{};
+        for (final r in rows) {
+          counts.putIfAbsent(r.read<int>('d'), () => {})[r.read<String>('t')] =
+              r.read<int>('n');
+        }
+        return counts;
+      });
+
   Future<DocumentOutline> outline(int documentId) async {
     final document = await (db.select(
       db.documents,

@@ -7,7 +7,7 @@ import '../../app/theme.dart';
 import '../../app/ui.dart';
 import '../../core/db/database.dart';
 import '../model/model_setup_banner.dart';
-import '../study/study_controllers.dart';
+import '../../core/generate/chunk_generator.dart' show MoreKind, QuestionType;
 import 'library_controllers.dart';
 
 class LibraryScreen extends ConsumerWidget {
@@ -46,7 +46,7 @@ class LibraryScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Wordmark(),
+        title: const Text('Documents'),
         actions: const [ModelStatusButton(), SizedBox(width: 8)],
       ),
       floatingActionButton: switch (documents) {
@@ -80,12 +80,12 @@ class LibraryScreen extends ConsumerWidget {
             AsyncData(:final value) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const _Today(),
-                SectionLabel(
-                  'Documents',
-                  trailing: Text(
-                    '${value.length}',
-                    style: context.text.labelSmall,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(2, 6, 2, 12),
+                  child: Text(
+                    'Open a document to generate questions from it. Studying '
+                    'happens on the Study tab.',
+                    style: context.text.bodySmall,
                   ),
                 ),
                 PanelList(
@@ -102,47 +102,6 @@ class LibraryScreen extends ConsumerWidget {
             ),
           },
         ],
-      ),
-    );
-  }
-}
-
-/// What to study today, across all documents.
-class _Today extends ConsumerWidget {
-  const _Today();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final overview = ref.watch(studyOverviewProvider(null)).value;
-    if (overview == null) return const SizedBox.shrink();
-    final waiting = overview.due + overview.newAvailable;
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Panel(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            StatRow(
-              stats: [
-                Stat(
-                  value: '${overview.due}',
-                  label: 'Due',
-                  highlight: overview.due > 0,
-                ),
-                Stat(value: '${overview.newAvailable}', label: 'New'),
-                Stat(value: '${overview.reviewedToday}', label: 'Done today'),
-              ],
-            ),
-            if (waiting > 0) ...[
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                onPressed: () => context.go('/study/session'),
-                icon: const Icon(Icons.play_arrow, size: 20),
-                label: Text('Study ${plural(waiting, 'card')}'),
-              ),
-            ],
-          ],
-        ),
       ),
     );
   }
@@ -194,8 +153,8 @@ class _DocumentRow extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final overview = doc.status == 'ready'
-        ? ref.watch(studyOverviewProvider(doc.id)).value
+    final types = doc.status == 'ready'
+        ? ref.watch(questionTypesProvider.select((all) => all.value?[doc.id]))
         : null;
     final extension = doc.sourcePath == null
         ? 'PDF'
@@ -205,26 +164,136 @@ class _DocumentRow extends ConsumerWidget {
         ? ''
         : ' · ${doc.language!.toUpperCase()}';
     final subtitle = switch (doc.status) {
-      'ready' => '${plural(doc.pageCount, 'page')}$language',
+      'ready' =>
+        '${plural(doc.pageCount, 'page')}$language · '
+            'added ${shortDate(doc.importedAt)}',
       'failed' => 'Import failed: ${doc.errorMessage ?? 'unknown error'}',
       _ => 'Importing…',
     };
-    final due = overview?.due ?? 0;
     return PanelRow(
+      padding: const EdgeInsets.fromLTRB(12, 12, 8, 12),
       leading: FileGlyph(
         label: extension.isEmpty ? 'DOC' : extension,
         failed: failed,
       ),
-      title: Text(doc.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
+      title: Text(doc.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (due > 0) Tag('$due due', tone: TagTone.accent),
-          Icon(Icons.chevron_right, size: 20, color: context.colors.muted),
+          Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
+          if (doc.status == 'ready') _QuestionMix(types ?? const {}),
         ],
       ),
+      trailing: Icon(
+        Icons.chevron_right,
+        size: 20,
+        color: context.colors.muted,
+      ),
       onTap: () => context.go('/library/doc/${doc.id}'),
+    );
+  }
+}
+
+/// A document's questions by type: one bar split by share, and the counts.
+class _QuestionMix extends StatelessWidget {
+  const _QuestionMix(this.counts);
+
+  /// Question type name to count.
+  final Map<String, int> counts;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final kinds = [
+      for (final kind in MoreKind.values)
+        if ((counts[kind.type.name] ?? 0) > 0)
+          (
+            label: kind.label.toLowerCase(),
+            count: counts[kind.type.name]!,
+            color: switch (kind.type) {
+              QuestionType.mcq => colors.accent,
+              QuestionType.flashcard => context.scheme.onSurface.withValues(
+                alpha: 0.62,
+              ),
+              QuestionType.cloze => colors.faint,
+            },
+          ),
+    ];
+    if (kinds.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(
+          'No questions yet',
+          style: context.text.bodySmall?.copyWith(color: colors.faint),
+        ),
+      );
+    }
+    final total = kinds.fold(0, (n, k) => n + k.count);
+    final figures = context.text.labelMedium?.copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            label: [for (final k in kinds) '${k.count} ${k.label}'].join(', '),
+            excludeSemantics: true,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(3),
+              child: SizedBox(
+                height: 5,
+                child: Row(
+                  children: [
+                    for (final (i, k) in kinds.indexed) ...[
+                      if (i > 0)
+                        SizedBox(
+                          width: 2,
+                          child: ColoredBox(color: colors.raised),
+                        ),
+                      Expanded(
+                        flex: k.count,
+                        child: ColoredBox(color: k.color),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 7),
+          Wrap(
+            spacing: 12,
+            runSpacing: 4,
+            children: [
+              for (final k in kinds)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: k.color,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Text('${k.count}', style: figures),
+                    const SizedBox(width: 3),
+                    Text(k.label, style: context.text.bodySmall),
+                  ],
+                ),
+              if (kinds.length > 1)
+                Text(
+                  '$total in all',
+                  style: context.text.bodySmall?.copyWith(color: colors.faint),
+                ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

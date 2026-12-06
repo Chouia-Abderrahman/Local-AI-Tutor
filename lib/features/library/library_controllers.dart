@@ -24,6 +24,11 @@ final documentsProvider = StreamProvider<List<StudyDocument>>(
   (ref) => ref.watch(libraryRepositoryProvider).watchDocuments(),
 );
 
+/// Active questions per document, by type.
+final questionTypesProvider = StreamProvider<Map<int, Map<String, int>>>(
+  (ref) => ref.watch(libraryRepositoryProvider).watchQuestionTypes(),
+);
+
 final documentOutlineProvider = FutureProvider.family<DocumentOutline, int>(
   (ref, documentId) => ref.watch(libraryRepositoryProvider).outline(documentId),
 );

@@ -9,17 +9,12 @@ import '../../core/db/database.dart';
 import '../../core/study/mastery.dart';
 import '../library/library_controllers.dart';
 import '../mastery/mastery_view.dart';
+import '../model/model_setup_banner.dart';
 import 'study_controllers.dart';
+import 'widgets/greeting.dart';
 
-String _greeting(DateTime now) {
-  final hour = now.hour;
-  if (hour < 5) return 'Still up';
-  if (hour < 12) return 'Good morning';
-  if (hour < 18) return 'Good afternoon';
-  return 'Good evening';
-}
-
-/// What is due today, overall and per document.
+/// The main tab: what is due today, overall and per document, and each
+/// document's mastery map.
 class StudyScreen extends ConsumerStatefulWidget {
   const StudyScreen({super.key});
 
@@ -69,11 +64,24 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
             child: ListView(
               padding: EdgeInsets.fromLTRB(
                 Tokens.gutter,
-                14,
+                8,
                 Tokens.gutter,
                 picking ? 96 : 32,
               ),
               children: [
+                const Row(
+                  children: [
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Wordmark(),
+                      ),
+                    ),
+                    ModelStatusButton(),
+                  ],
+                ),
+                const ModelSetupBanner(),
+                const SizedBox(height: 10),
                 if (picking)
                   Row(
                     children: [
@@ -90,10 +98,7 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                     ],
                   )
                 else
-                  Text(
-                    _greeting(DateTime.now()),
-                    style: context.text.displaySmall,
-                  ),
+                  const RotatingGreeting(),
                 const SizedBox(height: 4),
                 if (picking)
                   Text(
@@ -145,24 +150,35 @@ class _StudyScreenState extends ConsumerState<StudyScreen> {
                           ],
                         ),
                         const SizedBox(height: 18),
-                        FilledButton.icon(
-                          onPressed: !value.canStudy
-                              ? null
-                              : () => context.go('/study/session'),
-                          icon: const Icon(Icons.play_arrow_rounded, size: 22),
-                          label: Text(
-                            value.waiting == 0
-                                ? 'Keep studying'
-                                : 'Study everything',
+                        if (value.canStudy)
+                          FilledButton.icon(
+                            onPressed: () => context.go('/study/session'),
+                            icon: const Icon(
+                              Icons.play_arrow_rounded,
+                              size: 22,
+                            ),
+                            label: Text(
+                              value.waiting == 0
+                                  ? 'Keep studying'
+                                  : 'Study everything',
+                            ),
+                          )
+                        else
+                          FilledButton.icon(
+                            onPressed: () => context.go('/library'),
+                            icon: const Icon(
+                              Icons.description_outlined,
+                              size: 19,
+                            ),
+                            label: const Text('Open Documents'),
                           ),
-                        ),
                         if (value.waiting == 0)
                           Padding(
                             padding: const EdgeInsets.only(top: 12),
                             child: Text(
                               !value.canStudy
-                                  ? 'Generate questions for a document in the '
-                                        'Library first.'
+                                  ? 'Import a document and generate questions '
+                                        'from it on the Documents tab first.'
                                   : 'All caught up by the schedule. You can '
                                         'keep going: cards not due yet are '
                                         'offered as extra practice.',
@@ -339,7 +355,13 @@ class _DocumentStudyTile extends ConsumerWidget {
                         Pill(label: 'Caught up · study ahead', dense: true),
                     ],
                   ),
-                if (mastery != null) _MasteryBar(topics: mastery),
+                if (mastery != null)
+                  _MasteryBar(
+                    topics: mastery,
+                    onTap: picking
+                        ? (canStudy ? onToggle : null)
+                        : () => context.go('/study/mastery/${doc.id}'),
+                  ),
               ],
             ),
           ),
@@ -355,38 +377,47 @@ class _DocumentStudyTile extends ConsumerWidget {
   }
 }
 
-/// How much of a document is learned, in the colors of the Mastery tab.
+/// How much of a document is learned, in the colors of the mastery map,
+/// which a tap opens.
 class _MasteryBar extends StatelessWidget {
-  const _MasteryBar({required this.topics});
+  const _MasteryBar({required this.topics, required this.onTap});
 
   final List<TopicMastery> topics;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final m = documentMastery(topics);
-    return Padding(
-      padding: const EdgeInsets.only(top: 10),
-      child: Row(
-        children: [
-          Expanded(
-            child: ThinBar(
-              value: m.mastery,
-              height: 6,
-              color: masteryShade(
-                context,
-                started: m.started,
-                mastery: m.mastery,
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.only(top: 10, bottom: 4),
+        child: Row(
+          children: [
+            Expanded(
+              child: ThinBar(
+                value: m.mastery,
+                height: 6,
+                color: masteryShade(
+                  context,
+                  started: m.started,
+                  mastery: m.mastery,
+                ),
               ),
             ),
-          ),
-          const SizedBox(width: 10),
-          Text(
-            m.started ? '${(m.mastery * 100).round()}% mastery' : 'Not started',
-            style: context.text.labelSmall?.copyWith(
-              fontFeatures: const [FontFeature.tabularFigures()],
+            const SizedBox(width: 10),
+            Text(
+              m.started
+                  ? '${(m.mastery * 100).round()}% mastery'
+                  : 'Mastery map',
+              style: context.text.labelSmall?.copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
             ),
-          ),
-        ],
+            Icon(Icons.chevron_right, size: 16, color: context.colors.muted),
+          ],
+        ),
       ),
     );
   }

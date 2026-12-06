@@ -10,14 +10,13 @@ import '../chat/chat_controllers.dart';
 import '../generate/generate_controllers.dart';
 import '../generate/generate_sheet.dart';
 import '../generate/progress_card.dart';
-import '../mastery/mastery_view.dart';
 import '../model/model_controllers.dart';
 import '../model/model_picker.dart';
-import '../study/study_controllers.dart';
 import 'library_controllers.dart';
 
-/// A document's outline: its sections, which are studied and which skipped,
-/// and how many questions each has; and its mastery map.
+/// Where questions are made for a document: its outline, which sections are
+/// studied and which skipped, and how many questions each has. Studying it
+/// and its mastery map live on the Study tab.
 class DocumentScreen extends ConsumerWidget {
   const DocumentScreen({super.key, required this.documentId});
 
@@ -31,69 +30,53 @@ class DocumentScreen extends ConsumerWidget {
         doc == null || doc.language == null || doc.language == 'und'
         ? ''
         : ' · ${doc.language!.toUpperCase()}';
-    return DefaultTabController(
-      length: 2,
-      child: Scaffold(
-        appBar: AppBar(
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                doc?.title ?? 'Document',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              if (outline case AsyncData(:final value))
-                Text(
-                  '${plural(value.document.pageCount, 'page')} · '
-                  '${plural(value.sections.length, 'section')}$language',
-                  style: context.text.bodySmall,
-                ),
-            ],
-          ),
-          actions: [
-            IconButton(
-              tooltip: 'Chat about this document',
-              icon: const Icon(Icons.chat_bubble_outline, size: 21),
-              onPressed: () {
-                ref.read(chatDocumentProvider.notifier).select(documentId);
-                context.go('/chat/conversation');
-              },
-            ),
-            PopupMenuButton<String>(
-              tooltip: 'More',
-              icon: const Icon(Icons.more_vert, size: 21),
-              onSelected: (value) => switch (value) {
-                'model' => pickDocumentModel(context, ref, documentId),
-                _ => _confirmDelete(context, ref),
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'model', child: Text('AI model…')),
-                PopupMenuItem(value: 'delete', child: Text('Delete document')),
-              ],
-            ),
-            const SizedBox(width: 4),
-          ],
-          bottom: const TabBar(
-            isScrollable: true,
-            padding: EdgeInsets.symmetric(horizontal: 4),
-            tabs: [
-              Tab(text: 'Outline', height: 40),
-              Tab(text: 'Mastery', height: 40),
-            ],
-          ),
-        ),
-        body: TabBarView(
+    return Scaffold(
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            switch (outline) {
-              AsyncData(:final value) => _OutlineView(outline: value),
-              AsyncError(:final error) => Center(child: Text('$error')),
-              _ => const Center(child: CircularProgressIndicator()),
-            },
-            MasteryView(documentId: documentId),
+            Text(
+              doc?.title ?? 'Document',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            if (outline case AsyncData(:final value))
+              Text(
+                '${plural(value.document.pageCount, 'page')} · '
+                '${plural(value.sections.length, 'section')}$language',
+                style: context.text.bodySmall,
+              ),
           ],
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Chat about this document',
+            icon: const Icon(Icons.chat_bubble_outline, size: 21),
+            onPressed: () {
+              ref.read(chatDocumentProvider.notifier).select(documentId);
+              context.go('/chat/conversation');
+            },
+          ),
+          PopupMenuButton<String>(
+            tooltip: 'More',
+            icon: const Icon(Icons.more_vert, size: 21),
+            onSelected: (value) => switch (value) {
+              'model' => pickDocumentModel(context, ref, documentId),
+              _ => _confirmDelete(context, ref),
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'model', child: Text('AI model…')),
+              PopupMenuItem(value: 'delete', child: Text('Delete document')),
+            ],
+          ),
+          const SizedBox(width: 4),
+        ],
       ),
+      body: switch (outline) {
+        AsyncData(:final value) => _OutlineView(outline: value),
+        AsyncError(:final error) => Center(child: Text('$error')),
+        _ => const Center(child: CircularProgressIndicator()),
+      },
     );
   }
 
@@ -140,10 +123,9 @@ class _OutlineView extends ConsumerWidget {
         ref.watch(sectionCountsProvider(doc.id)).value ??
         const <int, SectionCounts>{};
     final questions = counts.values.fold(0, (n, c) => n + c.questions);
+    final facts = counts.values.fold(0, (n, c) => n + c.facts);
     final skipped = outline.sections.where((s) => s.isSkipped).length;
-    final overview = ref.watch(studyOverviewProvider(doc.id)).value;
     final model = ref.watch(documentModelProvider(doc.id));
-    final waiting = overview == null ? 0 : overview.due + overview.newAvailable;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(Tokens.gutter, 12, Tokens.gutter, 32),
@@ -155,12 +137,8 @@ class _OutlineView extends ConsumerWidget {
               StatRow(
                 stats: [
                   Stat(value: '${outline.studyChunks}', label: 'Passages'),
+                  Stat(value: '$facts', label: 'Facts'),
                   Stat(value: '$questions', label: 'Questions'),
-                  Stat(
-                    value: '${overview?.due ?? 0}',
-                    label: 'Due',
-                    highlight: (overview?.due ?? 0) > 0,
-                  ),
                 ],
               ),
               const SizedBox(height: 12),
@@ -203,31 +181,14 @@ class _OutlineView extends ConsumerWidget {
               ),
               const Divider(),
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: outline.studyChunks == 0
-                          ? null
-                          : () =>
-                                showGenerateSheet(context, documentId: doc.id),
-                      icon: const Icon(Icons.auto_awesome, size: 18),
-                      label: Text(
-                        questions == 0 ? 'Generate' : 'Generate more',
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: waiting == 0
-                          ? null
-                          : () => context.go('/study/session?doc=${doc.id}'),
-                      icon: const Icon(Icons.play_arrow, size: 20),
-                      label: Text(waiting == 0 ? 'Study' : 'Study $waiting'),
-                    ),
-                  ),
-                ],
+              FilledButton.icon(
+                onPressed: outline.studyChunks == 0
+                    ? null
+                    : () => showGenerateSheet(context, documentId: doc.id),
+                icon: const Icon(Icons.auto_awesome, size: 18),
+                label: Text(
+                  questions == 0 ? 'Generate questions' : 'Generate more',
+                ),
               ),
               if (skipped > 0) ...[
                 const SizedBox(height: 10),
